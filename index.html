@@ -1,0 +1,570 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>LÁ | Antes de ir, conheça quem está lá</title>
+
+    <link rel="stylesheet" href="style.css">
+</head>
+
+<body>
+
+    <header class="cabecalho" id="inicio">
+        <div class="logo">
+            <h1>LÁ</h1>
+            <p>Antes de ir, conheça quem está lá.</p>
+        </div>
+
+        <nav aria-label="Menu principal">
+            <a href="#tela-inicio">Início</a>
+            <a href="#tela-explorar">Explorar</a>
+            <a href="#tela-conexoes">Conexões</a>
+            <a href="#tela-conversas">Conversas</a>
+            <a href="#tela-destinos">Destinos</a>
+            <a href="#tela-assistente">Assistente IA</a>
+            <a href="#tela-perfil">Meu perfil</a>
+            <a href="#tela-cadastro">Criar conta</a>
+            <a href="#tela-login">Entrar</a>
+        </nav>
+    </header>
+
+    <main>
+
+        <!-- Conta conectada -->
+        <section class="secao" id="area-conta">
+            <p id="status-conta" aria-live="polite">
+                Verificando sua conta...
+            </p>
+
+            <button type="button" id="botao-sair" hidden>
+                Sair da conta
+            </button>
+        </section>
+
+        <!-- Tela inicial -->
+        <section class="apresentacao">
+            <div class="apresentacao-texto">
+                <p class="destaque">
+                    Sua próxima conexão começa aqui
+                </p>
+
+                <h2>Conheça o seu destino através de quem vive lá.</h2>
+
+                <p>
+                    Vai viajar, morar, estudar ou trabalhar em outra cidade?
+                    Encontre pessoas que já vivem no seu destino e descubra
+                    como é a vida por lá.
+                </p>
+
+                <a class="botao" href="#tela-explorar">
+                    Encontrar pessoas
+                </a>
+            </div>
+        </section>
+
+        <!-- Busca -->
+        <section class="secao" id="encontrar">
+            <h2>Encontre pessoas no seu destino</h2>
+
+            <p>
+                Conte para nós onde você quer ir e o que gostaria de descobrir.
+            </p>
+
+            <form id="form-busca">
+                <div class="campo">
+                    <label for="cidade">Para onde você quer ir?</label>
+
+                    <input
+                        type="text"
+                        id="cidade"
+                        name="cidade"
+                        placeholder="Ex.: Santiago"
+                        required
+                    >
+                </div>
+
+                <div class="campo">
+                    <label for="objetivo">Qual é o seu objetivo?</label>
+
+                    <select id="objetivo" name="objetivo" required>
+                        <option value="">Selecione</option>
+                        <option value="viajar">Viajar</option>
+                        <option value="morar">Morar</option>
+                        <option value="trabalhar">Trabalhar</option>
+                        <option value="estudar">Estudar</option>
+                        <option value="idioma">Aprender um idioma</option>
+                        <option value="amizades">Fazer amizades</option>
+                    </select>
+                </div>
+
+                <fieldset class="interesses">
+                    <legend>Sobre o que você quer conversar?</legend>
+
+                    <label>
+                        <input type="checkbox" name="interesse" value="aluguel">
+                        Aluguel
+                    </label>
+
+                    <label>
+                        <input type="checkbox" name="interesse" value="trabalho">
+                        Trabalho
+                    </label>
+
+                    <label>
+                        <input type="checkbox" name="interesse" value="transporte">
+                        Transporte
+                    </label>
+
+                    <label>
+                        <input type="checkbox" name="interesse" value="custo de vida">
+                        Custo de vida
+                    </label>
+
+                    <label>
+                        <input type="checkbox" name="interesse" value="cultura">
+                        Cultura
+                    </label>
+
+                    <label>
+                        <input type="checkbox" name="interesse" value="estudos">
+                        Estudos
+                    </label>
+                </fieldset>
+
+                <button type="submit">Buscar moradores</button>
+            </form>
+        </section>
+
+        <!-- Resultados -->
+        <section class="secao" id="moradores">
+            <h2>Conheça quem está lá</h2>
+
+            <p>
+                Encontre moradores e comece uma nova conexão.
+            </p>
+
+            <div id="lista-moradores" aria-live="polite">
+                <p>Faça uma busca para encontrar moradores.</p>
+            </div>
+        </section>
+
+        <!-- Destinos -->
+        <section class="secao" id="destinos">
+            <h2>Explore destinos</h2>
+
+            <p>
+                Descubra cidades e conheça pessoas que vivem nos lugares
+                que você deseja visitar.
+            </p>
+
+            <div class="mapa" id="mapa">
+                O mapa de destinos será disponibilizado em breve.
+            </div>
+        </section>
+
+        <!-- Creators -->
+        <section class="secao" id="creators">
+            <h2>LÁ Creators</h2>
+
+            <p>
+                Em breve, você poderá conhecer destinos através de vídeos
+                e histórias de quem vive lá.
+            </p>
+        </section>
+
+        <!-- Assistente -->
+        <section class="secao" id="assistente">
+            <h2>Assistente IA</h2>
+
+            <p>
+                Em breve, nosso assistente ajudará você a descobrir
+                informações e organizar sua próxima experiência.
+            </p>
+        </section>
+
+        <!-- Cadastro -->
+        <section class="secao" id="cadastro">
+            <h2>Crie sua conta</h2>
+
+            <form id="form-cadastro">
+                <div class="campo">
+                    <label for="nome-cadastro">Seu nome</label>
+
+                    <input
+                        type="text"
+                        id="nome-cadastro"
+                        name="nome"
+                        autocomplete="name"
+                        required
+                    >
+                </div>
+
+                <div class="campo">
+                    <label for="email-cadastro">E-mail</label>
+
+                    <input
+                        type="email"
+                        id="email-cadastro"
+                        name="email"
+                        autocomplete="email"
+                        required
+                    >
+                </div>
+
+                <div class="campo">
+                    <label for="senha-cadastro">Senha</label>
+
+                    <input
+                        type="password"
+                        id="senha-cadastro"
+                        name="senha"
+                        minlength="8"
+                        autocomplete="new-password"
+                        required
+                    >
+                </div>
+
+                <button type="submit">Criar conta</button>
+            </form>
+
+            <p id="mensagem-cadastro" aria-live="polite"></p>
+            <p>
+    Já tem uma conta?
+    <a href="#tela-login">Entrar</a>
+</p>
+        </section>
+
+        <!-- Login -->
+        <section class="secao" id="login">
+            <h2>Entre na sua conta</h2>
+
+            <form id="form-login">
+                <div class="campo">
+                    <label for="email-login">E-mail</label>
+
+                    <input
+                        type="email"
+                        id="email-login"
+                        name="email"
+                        autocomplete="username"
+                        required
+                    >
+                </div>
+
+                <div class="campo">
+                    <label for="senha-login">Senha</label>
+
+                    <input
+                        type="password"
+                        id="senha-login"
+                        name="senha"
+                        autocomplete="current-password"
+                        required
+                    >
+                    <p>
+    Ainda não tem uma conta?
+    <a href="#tela-cadastro">Criar uma conta</a>
+</p>
+                </div>
+
+                <button type="submit">Entrar</button>
+            </form>
+
+            <p id="mensagem-login" aria-live="polite"></p>
+        </section>
+
+        <!-- Perfil -->
+        <section class="secao" id="perfil">
+            <h2>Meu perfil</h2>
+
+            <p>
+                Conte um pouco sobre você para encontrar pessoas
+                com interesses em comum.
+            </p>
+
+            <form id="form-perfil">
+                <div class="campo">
+                    <label for="cidade-atual">
+                        Em qual cidade você mora?
+                    </label>
+
+                    <input
+                        type="text"
+                        id="cidade-atual"
+                        name="cidade_atual"
+                        required
+                    >
+                </div>
+
+                <div class="campo">
+                    <label for="destino-perfil">
+                        Qual destino você quer conhecer?
+                    </label>
+
+                    <input
+                        type="text"
+                        id="destino-perfil"
+                        name="destino"
+                        required
+                    >
+                </div>
+
+                <div class="campo">
+                    <label for="objetivo-perfil">Seu objetivo</label>
+
+                    <select
+                        id="objetivo-perfil"
+                        name="objetivo"
+                        required
+                    >
+                        <option value="">Selecione</option>
+                        <option value="viajar">Viajar</option>
+                        <option value="morar">Morar</option>
+                        <option value="trabalhar">Trabalhar</option>
+                        <option value="estudar">Estudar</option>
+                        <option value="idioma">Aprender um idioma</option>
+                        <option value="amizades">Fazer amizades</option>
+                    </select>
+                </div>
+
+                <div class="campo">
+                    <label for="idiomas-perfil">
+                        Quais idiomas você fala?
+                    </label>
+
+                    <input
+                        type="text"
+                        id="idiomas-perfil"
+                        name="idiomas"
+                        placeholder="Ex.: Português, Espanhol"
+                        required
+                    >
+                </div>
+
+                <fieldset class="interesses">
+                    <legend>Seus interesses</legend>
+
+                    <label>
+                        <input
+                            type="checkbox"
+                            name="interesse-perfil"
+                            value="aluguel"
+                        >
+                        Aluguel
+                    </label>
+
+                    <label>
+                        <input
+                            type="checkbox"
+                            name="interesse-perfil"
+                            value="trabalho"
+                        >
+                        Trabalho
+                    </label>
+
+                    <label>
+                        <input
+                            type="checkbox"
+                            name="interesse-perfil"
+                            value="transporte"
+                        >
+                        Transporte
+                    </label>
+
+                    <label>
+                        <input
+                            type="checkbox"
+                            name="interesse-perfil"
+                            value="custo de vida"
+                        >
+                        Custo de vida
+                    </label>
+
+                    <label>
+                        <input
+                            type="checkbox"
+                            name="interesse-perfil"
+                            value="cultura"
+                        >
+                        Cultura
+                    </label>
+
+                    <label>
+                        <input
+                            type="checkbox"
+                            name="interesse-perfil"
+                            value="estudos"
+                        >
+                        Estudos
+                    </label>
+                </fieldset>
+
+                <div class="campo">
+                    <label for="tipo-perfil">
+                        Como você quer participar do LÁ?
+                    </label>
+
+                    <select
+                        id="tipo-perfil"
+                        name="tipo_perfil"
+                        required
+                    >
+                        <option value="viajante">
+                            Quero conhecer um destino
+                        </option>
+
+                        <option value="morador">
+                            Moro em uma cidade e quero ajudar
+                        </option>
+                    </select>
+                </div>
+
+                <button type="submit">Salvar perfil</button>
+            </form>
+
+            <p id="mensagem-perfil" aria-live="polite"></p>
+        </section>
+
+        <!-- Pedidos de conexão -->
+        <section class="secao" id="conexoes">
+            <h2>Minhas conexões</h2>
+
+            <p>
+                Veja os pedidos enviados e recebidos.
+                Depois do aceite, a pessoa aparecerá em Conversas.
+            </p>
+
+            <button type="button" id="atualizar-conexoes">
+                Atualizar solicitações
+            </button>
+
+            <div id="lista-conexoes" aria-live="polite">
+                <p>Entre na sua conta para consultar as solicitações.</p>
+            </div>
+        </section>
+
+        <!-- Lista de conversas -->
+        <section class="secao central-conversas" id="conversas" hidden>
+            <div class="cabecalho-conversas">
+                <div>
+                    <p class="destaque">
+                        Suas conexões, mais perto
+                    </p>
+
+                    <h2>Conversas</h2>
+                </div>
+
+                <button
+                    type="button"
+                    id="atualizar-conversas"
+                    class="botao-discreto"
+                >
+                    Atualizar
+                </button>
+            </div>
+
+            <label class="rotulo-busca" for="buscar-conversa">
+                Buscar uma conversa
+            </label>
+
+            <input
+                type="search"
+                id="buscar-conversa"
+                placeholder="Buscar pelo nome..."
+                autocomplete="off"
+            >
+
+            <div id="lista-conversas" aria-live="polite"></div>
+        </section>
+
+        <!-- Conversa aberta -->
+        <section class="secao" id="chat" hidden>
+            <div class="topo-chat">
+                <button
+                    type="button"
+                    id="fechar-chat"
+                    aria-label="Voltar às conversas"
+                >
+                    ←
+                </button>
+
+                <span
+                    class="avatar-conversa"
+                    id="avatar-chat"
+                    aria-hidden="true"
+                ></span>
+
+                <div>
+                    <h2 id="titulo-chat">Conversa</h2>
+                    <p>Conexão no LÁ</p>
+                </div>
+            </div>
+
+            <div
+                id="lista-mensagens"
+                role="log"
+                aria-live="polite"
+                aria-label="Mensagens da conversa"
+            ></div>
+
+            <form id="form-mensagem">
+                <label
+                    class="somente-leitor"
+                    for="texto-mensagem"
+                >
+                    Sua mensagem
+                </label>
+
+                <textarea
+                    id="texto-mensagem"
+                    name="mensagem"
+                    rows="1"
+                    maxlength="2000"
+                    placeholder="Escreva uma mensagem..."
+                    required
+                ></textarea>
+
+                <button
+                    type="submit"
+                    aria-label="Enviar mensagem"
+                >
+                    Enviar ↗
+                </button>
+            </form>
+
+            <p id="aviso-chat" role="status"></p>
+        </section>
+
+        <!-- Sobre -->
+        <section class="secao" id="sobre">
+            <h2>Sobre o LÁ</h2>
+
+            <p>
+                O LÁ nasceu para aproximar pessoas e tornar a descoberta
+                de um novo lugar mais humana.
+            </p>
+
+            <p>
+                Aqui, você poderá conhecer histórias, fazer perguntas e
+                conversar com quem já vive no seu destino.
+            </p>
+
+            <p>
+                Sua privacidade é importante: seu endereço e sua localização
+                exata não serão exibidos automaticamente.
+            </p>
+        </section>
+
+    </main>
+
+    <footer class="rodape">
+        <p>© LÁ — Antes de ir, conheça quem está lá.</p>
+    </footer>
+
+    <script src="script.js"></script>
+
+</body>
+</html>
