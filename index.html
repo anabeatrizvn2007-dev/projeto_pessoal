@@ -8,6 +8,9 @@
     <title>LÁ | Antes de ir, conheça quem está lá</title>
 
     <link rel="stylesheet" href="style.css">
+    <!-- CSS e JS do Leaflet (Mapa gratuito) -->
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.7.1/dist/leaflet.css" />
+<script src="https://unpkg.com/leaflet@1.7.1/dist/leaflet.js"></script>
 </head>
 
 <body>
@@ -138,18 +141,15 @@
             </form>
         </section>
 
-        <!-- Resultados -->
+                <!-- Resultados -->
         <section class="secao" id="moradores">
             <h2>Conheça quem está lá</h2>
 
-            <p>
-                Encontre moradores e comece uma nova conexão.
-            </p>
-
-            <div id="lista-moradores" aria-live="polite">
+            <div id="lista-moradores" aria-live="polite" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 16px; margin-top: 20px;">
                 <p>Faça uma busca para encontrar moradores.</p>
             </div>
         </section>
+
 
         <!-- Destinos -->
         <section class="secao" id="destinos">
@@ -160,9 +160,8 @@
                 que você deseja visitar.
             </p>
 
-            <div class="mapa" id="mapa">
-                O mapa de destinos será disponibilizado em breve.
-            </div>
+            <div id="mapa-destinos" style="height: 380px; width: 100%; border-radius: 12px; margin-top: 16px; z-index: 1;"></div>
+
         </section>
 
         <!-- Creators -->
@@ -179,10 +178,18 @@
         <section class="secao" id="assistente">
             <h2>Assistente IA</h2>
 
-            <p>
-                Em breve, nosso assistente ajudará você a descobrir
-                informações e organizar sua próxima experiência.
-            </p>
+            <div class="ia-container" style="border: 1px solid #ddd; border-radius: 12px; padding: 16px; max-width: 600px; margin-top: 16px;">
+  <div id="ia-mensagens" style="height: 220px; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; margin-bottom: 12px; padding: 8px; background: #f9f9f9; border-radius: 8px;">
+    <div style="background: #e3f2fd; padding: 10px; border-radius: 8px; align-self: flex-start;">
+      Olá! Sou o Assistente do <strong>LÁ</strong>. Pergunte sobre <em>aluguel</em>, <em>custo de vida</em>, <em>transporte</em> ou <em>estudos</em> em algum destino!
+    </div>
+  </div>
+  <div style="display: flex; gap: 8px;">
+    <input type="text" id="ia-input" placeholder="Ex: Como é o custo de vida em Lisboa?" style="flex: 1; padding: 10px; border-radius: 8px; border: 1px solid #ccc;">
+    <button type="button" onclick="perguntarIA()" style="padding: 10px 18px; border-radius: 8px; border: none; background: #111; color: #fff; cursor: pointer;">Perguntar</button>
+  </div>
+</div>
+
         </section>
 
         <!-- Cadastro -->
