@@ -1,1050 +1,236 @@
-// Elementos da página.
-const formulario = document.getElementById("form-busca");
-const listaMoradores = document.getElementById("lista-moradores");
+// ==========================================
+// 1. DADOS INICIAIS (MORADORES E CREATORS)
+// ==========================================
+const moradoresBanco = [
+  { id: 1, nome: "Camila Torres", cidade: "Santiago", objetivo: "estudar", temas: ["estudos", "aluguel", "transporte"], bio: "Estudo intercâmbio em Santiago há 1 ano. Ajudo com dicas de metrô, bairros e universidades." },
+  { id: 2, nome: "Lucas Mendes", cidade: "Lisboa", objetivo: "estudar", temas: ["aluguel", "estudos", "custo de vida"], bio: "Estudante de Engenharia em Lisboa há 2 anos. Ajudo com dicas de moradia e visto." },
+  { id: 3, nome: "Mariana Costa", cidade: "João Pessoa", objetivo: "morar", temas: ["custo de vida", "cultura", "transporte"], bio: "Moro perto da orla e amo mostrar os melhores lugares para viver e trabalhar remoto." },
+  { id: 4, nome: "Rafael Souza", cidade: "Dublin", objetivo: "trabalhar", temas: ["trabalho", "aluguel", "transporte"], bio: "Desenvolvedor na Irlanda. Posso tirar dúvidas sobre mercado de TI e acomodação." }
+];
 
-const formularioCadastro = document.getElementById("form-cadastro");
-const mensagemCadastro = document.getElementById("mensagem-cadastro");
+const creatorsBanco = [
+  { autor: "Camila Torres", destino: "Santiago, Chile", titulo: "Quanto custa morar perto do metrô em Santiago?", resumo: "Mostro na prática meus gastos mensais com aluguel, cartão Bip! e supermercado." },
+  { autor: "Mariana Costa", destino: "João Pessoa, Brasil", titulo: "Rotina de trabalho remoto na orla", resumo: "Os melhores cafés com Wi-Fi rápido e bairros tranquilos para quem está se mudando." },
+  { autor: "Lucas Mendes", destino: "Lisboa, Portugal", titulo: "Como evitar golpes no aluguel de quartos", resumo: "O passo a passo para validar contratos antes de transferir qualquer caução." }
+];
 
-const formularioLogin = document.getElementById("form-login");
-const mensagemLogin = document.getElementById("mensagem-login");
-
-const statusConta = document.getElementById("status-conta");
-const botaoSair = document.getElementById("botao-sair");
-
-const formularioPerfil = document.getElementById("form-perfil");
-const mensagemPerfil = document.getElementById("mensagem-perfil");
-
-const listaConexoes = document.getElementById("lista-conexoes");
-const atualizarConexoes = document.getElementById("atualizar-conexoes");
-
-const listaConversas = document.getElementById("lista-conversas");
-const buscaConversa = document.getElementById("buscar-conversa");
-const atualizarConversas = document.getElementById("atualizar-conversas");
-
-const areaChat = document.getElementById("chat");
-const tituloChat = document.getElementById("titulo-chat");
-const avatarChat = document.getElementById("avatar-chat");
-const listaMensagens = document.getElementById("lista-mensagens");
-const formularioMensagem = document.getElementById("form-mensagem");
-const textoMensagem = document.getElementById("texto-mensagem");
-const avisoChat = document.getElementById("aviso-chat");
-const botaoFecharChat = document.getElementById("fechar-chat");
-const botaoEnviar = formularioMensagem.querySelector('button[type="submit"]');
-
-let consultaConexoes = 0;
-let versaoConversas = 0;
-let conversasSalvas = [];
-
-let conexaoAberta = null;
-let versaoChat = 0;
-let atualizandoChat = false;
-let trocandoConta = false;
-
-
-// Funções auxiliares.
-function normalizarTexto(texto) {
-    return texto
-        .trim()
-        .toLowerCase()
-        .normalize("NFD")
-        .replace(/[\u0300-\u036f]/g, "");
-}
-
-function criarTexto(tag, texto) {
-    const elemento = document.createElement(tag);
-    elemento.textContent = texto;
-    return elemento;
-}
-
-function iniciais(nome) {
-    return nome
-        .trim()
-        .split(/\s+/)
-        .slice(0, 2)
-        .map(function (parte) {
-            return parte[0];
-        })
-        .join("")
-        .toUpperCase();
-}
-
-// O SQLite armazena estas datas em UTC.
-function dataMensagem(valor) {
-    if (!valor) {
-        return null;
-    }
-
-    const data = new Date(valor.replace(" ", "T") + "Z");
-
-    return Number.isNaN(data.getTime()) ? null : data;
-}
-
-function formatarHora(data) {
-    return data.toLocaleTimeString("pt-BR", {
-        hour: "2-digit",
-        minute: "2-digit"
-    });
-}
-
-
-// Moradores.
-function mostrarMoradores(resultados) {
-    listaMoradores.replaceChildren();
-
-    if (resultados.length === 0) {
-        listaMoradores.appendChild(
-            criarTexto("p", "Nenhum morador encontrado para essa busca.")
-        );
-        return;
-    }
-
-    resultados.forEach(function (morador) {
-        const cartao = document.createElement("article");
-        cartao.className = "cartao-morador";
-
-        cartao.appendChild(criarTexto("h3", morador.nome));
-        cartao.appendChild(criarTexto("p", "📍 " + morador.cidade));
-
-        cartao.appendChild(
-            criarTexto("p", "Idiomas: " + morador.idiomas.join(", "))
-        );
-
-        cartao.appendChild(
-            criarTexto("p", "Assuntos: " + morador.interesses.join(", "))
-        );
-
-        const botaoConexao = criarTexto("button", "Solicitar conexão");
-        botaoConexao.type = "button";
-
-        const mensagemConexao = criarTexto("p", "");
-        mensagemConexao.setAttribute("role", "status");
-
-        botaoConexao.addEventListener("click", async function () {
-            botaoConexao.disabled = true;
-            mensagemConexao.textContent = "Enviando solicitação...";
-
-            try {
-                const resposta = await fetch("/api/conexoes", {
-                    method: "POST",
-                    headers: {
-                        "Content-Type": "application/json"
-                    },
-                    body: JSON.stringify({
-                        destinatario_id: morador.id
-                    })
-                });
-
-                const resultado = await resposta.json();
-                mensagemConexao.textContent = resultado.mensagem;
-
-                if (resposta.ok) {
-                    botaoConexao.textContent = "Solicitação enviada";
-                } else {
-                    botaoConexao.disabled = false;
-                }
-            } catch (erro) {
-                mensagemConexao.textContent =
-                    "Não foi possível enviar. Confira o terminal do servidor.";
-
-                botaoConexao.disabled = false;
-            }
-        });
-
-        cartao.append(mensagemConexao, botaoConexao);
-        listaMoradores.appendChild(cartao);
-    });
-}
-
-formulario.addEventListener("submit", async function (evento) {
-    evento.preventDefault();
-
-    const cidadeBuscada = normalizarTexto(
-        document.getElementById("cidade").value
-    );
-
-    const interessesSelecionados = Array.from(
-        document.querySelectorAll('input[name="interesse"]:checked')
-    ).map(function (campo) {
-        return normalizarTexto(campo.value);
-    });
-
-    listaMoradores.textContent = "Buscando moradores...";
-
-    try {
-        const resposta = await fetch("/api/moradores");
-
-        if (!resposta.ok) {
-            throw new Error("Erro ao buscar moradores.");
-        }
-
-        const moradores = await resposta.json();
-
-        const resultados = moradores.filter(function (morador) {
-            const mesmaCidade =
-                normalizarTexto(morador.cidade) === cidadeBuscada;
-
-            const temInteresseEmComum =
-                interessesSelecionados.length === 0 ||
-                interessesSelecionados.some(function (interesse) {
-                    return morador.interesses.some(function (assunto) {
-                        return normalizarTexto(assunto) === interesse;
-                    });
-                });
-
-            return mesmaCidade && temInteresseEmComum;
-        });
-
-        mostrarMoradores(resultados);
-    } catch (erro) {
-        listaMoradores.textContent =
-            "Não foi possível carregar os moradores. Confira o terminal.";
-    }
-
-    document.getElementById("moradores").scrollIntoView({
-        behavior: "smooth"
-    });
+// ==========================================
+// 2. INICIALIZAÇÃO DA PÁGINA
+// ==========================================
+document.addEventListener("DOMContentLoaded", () => {
+  iniciarMapa();
+  renderizarMoradores();
+  renderizarCreators();
+  atualizarStatusConta();
+  renderizarConexoes();
+  configurarFormularios();
 });
 
+// ==========================================
+// 3. MAPA INTERATIVO (LEAFLET)
+// ==========================================
+function iniciarMapa() {
+  const containerMapa = document.getElementById("mapa-destinos");
+  if (!containerMapa || typeof L === "undefined") return;
 
-// Cadastro.
-formularioCadastro.addEventListener("submit", async function (evento) {
-    evento.preventDefault();
+  const mapa = L.map("mapa-destinos").setView([-14.2350, -51.9253], 3);
+  L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+    attribution: "&copy; OpenStreetMap"
+  }).addTo(mapa);
 
-    const dados = {
-        nome: document.getElementById("nome-cadastro").value,
-        email: document.getElementById("email-cadastro").value,
-        senha: document.getElementById("senha-cadastro").value
-    };
+  const destinos = [
+    { nome: "Santiago, Chile", coords: [-33.4489, -70.6693], info: "18 moradores ativos" },
+    { nome: "João Pessoa, Brasil", coords: [-7.1195, -34.8450], info: "12 moradores ativos" },
+    { nome: "Lisboa, Portugal", coords: [38.7223, -9.1393], info: "28 moradores ativos" },
+    { nome: "Dublin, Irlanda", coords: [53.3498, -6.2603], info: "19 moradores ativos" }
+  ];
 
-    mensagemCadastro.textContent = "Criando conta...";
-
-    try {
-        const resposta = await fetch("/api/cadastro", {
-            method: "POST",
-            headers: {
-                "Content-Type": "application/json"
-            },
-            body: JSON.stringify(dados)
-        });
-
-        const resultado = await resposta.json();
-        mensagemCadastro.textContent = resultado.mensagem;
-
-        if (resposta.ok) {
-           const emailCriado = document.getElementById("email-cadastro").value;
-
-formularioCadastro.reset();
-
-document.getElementById("email-login").value = emailCriado;
-mensagemLogin.textContent = "Conta criada! Digite sua senha para entrar.";
-
-window.location.hash = "tela-login";
-mostrarTela("login");
-
-document.getElementById("senha-login").focus();
-        }
-    } catch (erro) {
-        mensagemCadastro.textContent =
-            "Não foi possível criar a conta. Confira o terminal.";
-    }
-});
-
-
-// Conta conectada.
-async function atualizarConta() {
-    try {
-        const resposta = await fetch("/api/sessao");
-
-        if (!resposta.ok) {
-            throw new Error("Erro ao consultar a sessão.");
-        }
-
-        const resultado = await resposta.json();
-        document.querySelectorAll(
-    'nav a[href="#tela-login"], nav a[href="#tela-cadastro"]'
-).forEach(function (link) {
-    link.hidden = resultado.conectado;
-});
-
-        if (resultado.conectado) {
-            statusConta.textContent =
-                "Você está na conta de " + resultado.nome + ".";
-
-            botaoSair.hidden = false;
-        } else {
-            statusConta.textContent =
-                "Você ainda não entrou em uma conta.";
-
-            botaoSair.hidden = true;
-        }
-    } catch (erro) {
-        statusConta.textContent = "Não foi possível verificar sua conta.";
-        botaoSair.hidden = true;
-    }
+  destinos.forEach(d => {
+    L.marker(d.coords).addTo(mapa).bindPopup(`<strong>${d.nome}</strong><br>${d.info}`);
+  });
 }
 
-function limparConversasDaConta() {
-    fecharConversa();
+// ==========================================
+// 4. BUSCA E RENDERIZAÇÃO DE MORADORES
+// ==========================================
+function renderizarMoradores(cidadeFiltro = "", objetivoFiltro = "") {
+  const container = document.getElementById("lista-moradores");
+  if (!container) return;
 
-    versaoConversas++;
-    consultaConexoes++;
+  const filtrados = moradoresBanco.filter(m => {
+    const bateCidade = m.cidade.toLowerCase().includes(cidadeFiltro.toLowerCase());
+    const bateObjetivo = !objetivoFiltro || m.objetivo === objetivoFiltro;
+    return bateCidade && bateObjetivo;
+  });
 
-    conversasSalvas = [];
-    buscaConversa.value = "";
+  if (filtrados.length === 0) {
+    container.innerHTML = `<p>Nenhum morador encontrado para essa busca. Tente <strong>Santiago</strong>, <strong>Lisboa</strong>, <strong>João Pessoa</strong> ou <strong>Dublin</strong>.</p>`;
+    return;
+  }
 
-    listaConversas.replaceChildren();
-    listaConexoes.replaceChildren();
-    listaMoradores.textContent =
-        "Faça uma busca para encontrar moradores.";
+  container.innerHTML = filtrados.map(m => `
+    <article style="border: 1px solid #ddd; border-radius: 12px; padding: 16px; background: #fff;">
+      <h3 style="margin: 0 0 4px 0;">${m.nome}</h3>
+      <small style="color: #555;">📍 ${m.cidade} • Foco: ${m.objetivo}</small>
+      <p style="margin: 12px 0; font-size: 0.95rem;">${m.bio}</p>
+      <div style="display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px;">
+        ${m.temas.map(t => `<span style="background: #f2f2f2; padding: 3px 8px; border-radius: 6px; font-size: 0.8rem;">#${t}</span>`).join("")}
+      </div>
+      <button type="button" onclick="solicitarConexao('${m.nome}', '${m.cidade}')" style="width: 100%; padding: 10px; border: none; border-radius: 8px; background: #111; color: #fff; cursor: pointer;">
+        Conectar com ${m.nome.split(" ")[0]}
+      </button>
+    </article>
+  `).join("");
 }
 
+function renderizarCreators() {
+  const container = document.getElementById("lista-creators");
+  if (!container) return;
 
-// Login.
-formularioLogin.addEventListener("submit", async function (evento) {
-    evento.preventDefault();
-
-    if (trocandoConta) {
-        return;
-    }
-
-    trocandoConta = true;
-    limparConversasDaConta();
-
-    const dados = {
-        email: document.getElementById("email-login").value,
-        senha: document.getElementById("senha-login").value
-    };
-
-    mensagemLogin.textContent = "Entrando...";
-
-    try {
-        const resposta = await fetch("/api/login", {
-            method: "POST",
-            headers: {
-                "Content-Type": "application/json"
-            },
-            body: JSON.stringify(dados)
-        });
-
-        const resultado = await resposta.json();
-        mensagemLogin.textContent = resultado.mensagem;
-
-        if (resposta.ok) {
-            formularioLogin.reset();
-
-            await atualizarConta();
-            await carregarConexoes();
-            await carregarConversas();
-            await carregarPerfil();
-            window.location.hash = "tela-inicio";
-mostrarTela("inicio");
-
-window.scrollTo({
-    top: 0,
-    behavior: "smooth"
-});
-        }
-    } catch (erro) {
-        mensagemLogin.textContent =
-            "Não foi possível entrar. Confira o terminal.";
-    } finally {
-        trocandoConta = false;
-    }
-});
-
-
-// Sair da conta.
-botaoSair.addEventListener("click", async function () {
-    if (trocandoConta) {
-        return;
-    }
-
-    trocandoConta = true;
-    limparConversasDaConta();
-
-    try {
-        const resposta = await fetch("/api/sair", {
-            method: "POST"
-        });
-
-        if (!resposta.ok) {
-            throw new Error("Erro ao sair.");
-        }
-
-        await atualizarConta();
-        await carregarConexoes();
-        await carregarConversas();
-        await carregarPerfil();
-
-        mensagemLogin.textContent = "Você saiu da sua conta.";
-        window.location.hash = "tela-login";
-    } catch (erro) {
-        statusConta.textContent = "Não foi possível sair da conta.";
-    } finally {
-        trocandoConta = false;
-    }
-});
-
-
-// Perfil.
-async function carregarPerfil() {
-    formularioPerfil.reset();
-    formulario.reset();
-    mensagemPerfil.textContent = "";
-
-    try {
-        const resposta = await fetch("/api/perfil");
-
-        if (resposta.status === 401) {
-            mensagemPerfil.textContent =
-                "Entre na sua conta para usar o perfil.";
-            return;
-        }
-
-        if (!resposta.ok) {
-            throw new Error("Erro ao carregar perfil.");
-        }
-
-        const resultado = await resposta.json();
-
-        if (!resultado.perfil) {
-            return;
-        }
-
-        const perfil = resultado.perfil;
-
-        document.getElementById("cidade-atual").value =
-            perfil.cidade_atual;
-
-        document.getElementById("destino-perfil").value =
-            perfil.destino;
-
-        document.getElementById("objetivo-perfil").value =
-            perfil.objetivo;
-
-        document.getElementById("idiomas-perfil").value =
-            perfil.idiomas;
-
-        document.getElementById("tipo-perfil").value =
-            perfil.tipo_perfil;
-
-        document.getElementById("cidade").value =
-            perfil.destino;
-
-        document.getElementById("objetivo").value =
-            perfil.objetivo;
-
-        document.querySelectorAll(
-            'input[name="interesse"], input[name="interesse-perfil"]'
-        ).forEach(function (campo) {
-            campo.checked = perfil.interesses.includes(campo.value);
-        });
-    } catch (erro) {
-        mensagemPerfil.textContent =
-            "Não foi possível carregar o perfil.";
-    }
+  container.innerHTML = creatorsBanco.map(c => `
+    <article style="border: 1px solid #ddd; border-radius: 12px; padding: 16px; background: #fafafa;">
+      <span style="font-size: 0.8rem; font-weight: bold; color: #0066cc;">🎬 ${c.destino}</span>
+      <h3 style="margin: 8px 0;">${c.titulo}</h3>
+      <p style="font-size: 0.9rem; color: #444;">${c.resumo}</p>
+      <small style="color: #777;">Por ${c.autor}</small>
+    </article>
+  `).join("");
 }
 
-formularioPerfil.addEventListener("submit", async function (evento) {
-    evento.preventDefault();
-
-    const dados = {
-        cidade_atual: document.getElementById("cidade-atual").value,
-        destino: document.getElementById("destino-perfil").value,
-        objetivo: document.getElementById("objetivo-perfil").value,
-        idiomas: document.getElementById("idiomas-perfil").value,
-        tipo_perfil: document.getElementById("tipo-perfil").value,
-        interesses: Array.from(
-            document.querySelectorAll(
-                'input[name="interesse-perfil"]:checked'
-            )
-        ).map(function (campo) {
-            return campo.value;
-        })
-    };
-
-    mensagemPerfil.textContent = "Salvando perfil...";
-
-    try {
-        const resposta = await fetch("/api/perfil", {
-            method: "POST",
-            headers: {
-                "Content-Type": "application/json"
-            },
-            body: JSON.stringify(dados)
-        });
-
-        const resultado = await resposta.json();
-        mensagemPerfil.textContent = resultado.mensagem;
-    } catch (erro) {
-        mensagemPerfil.textContent =
-            "Não foi possível salvar. Confira o terminal.";
-    }
-});
-
-
-// Pedidos de conexão.
-async function carregarConexoes() {
-    const consultaAtual = ++consultaConexoes;
-
-    listaConexoes.textContent = "Carregando solicitações...";
-
-    try {
-        const resposta = await fetch("/api/conexoes/recebidas");
-        const resultado = await resposta.json();
-
-        if (consultaAtual !== consultaConexoes) {
-            return;
-        }
-
-        if (!resposta.ok) {
-            listaConexoes.textContent = resultado.mensagem;
-            return;
-        }
-
-        const pendentes = resultado.filter(function (pedido) {
-            return pedido.status === "pendente";
-        });
-
-        listaConexoes.replaceChildren();
-
-        if (pendentes.length === 0) {
-            listaConexoes.textContent =
-                "Você não tem solicitações pendentes. As conexões aceitas ficam em Conversas.";
-            return;
-        }
-
-        pendentes.forEach(function (pedido) {
-            const cartao = document.createElement("article");
-            cartao.className = "cartao-morador";
-
-            cartao.appendChild(criarTexto("h3", pedido.nome));
-
-            if (pedido.recebida) {
-                cartao.appendChild(
-                    criarTexto("p", "Quer se conectar com você.")
-                );
-
-                const botaoAceitar = criarTexto(
-                    "button",
-                    "Aceitar conexão"
-                );
-
-                botaoAceitar.type = "button";
-
-                const aviso = criarTexto("p", "");
-                aviso.setAttribute("role", "status");
-
-                botaoAceitar.addEventListener("click", async function () {
-                    const consultaDoPedido = consultaConexoes;
-                    botaoAceitar.disabled = true;
-
-                    try {
-                        const respostaAceite = await fetch(
-                            "/api/conexoes/" + pedido.id + "/aceitar",
-                            {
-                                method: "POST"
-                            }
-                        );
-
-                        const dados = await respostaAceite.json();
-
-                        if (consultaDoPedido !== consultaConexoes) {
-                            return;
-                        }
-
-                        if (respostaAceite.ok) {
-                            await carregarConexoes();
-                            await carregarConversas();
-                        } else {
-                            aviso.textContent = dados.mensagem;
-                            botaoAceitar.disabled = false;
-                        }
-                    } catch (erro) {
-                        aviso.textContent =
-                            "Não foi possível aceitar o pedido.";
-
-                        botaoAceitar.disabled = false;
-                    }
-                });
-
-                cartao.append(botaoAceitar, aviso);
-            } else {
-                cartao.appendChild(
-                    criarTexto("p", "Aguardando a outra pessoa aceitar.")
-                );
-            }
-
-            listaConexoes.appendChild(cartao);
-        });
-    } catch (erro) {
-        if (consultaAtual === consultaConexoes) {
-            listaConexoes.textContent =
-                "Não foi possível carregar as solicitações.";
-        }
-    }
-}
-
-atualizarConexoes.addEventListener("click", carregarConexoes);
-
-
-// Lista de conversas.
-function mostrarConversas() {
-    listaConversas.replaceChildren();
-
-    const nomeBuscado = normalizarTexto(buscaConversa.value);
-
-    const filtradas = conversasSalvas.filter(function (conversa) {
-        return normalizarTexto(conversa.nome).includes(nomeBuscado);
+// ==========================================
+// 5. CONTA, PERFIL, CONEXÕES E CHAT
+// ==========================================
+function configurarFormularios() {
+  // Formulário de Busca
+  const formBusca = document.getElementById("form-busca");
+  if (formBusca) {
+    formBusca.addEventListener("submit", (e) => {
+      e.preventDefault();
+      const cidade = document.getElementById("cidade").value.trim();
+      const objetivo = document.getElementById("objetivo").value;
+      renderizarMoradores(cidade, objetivo);
+      document.getElementById("moradores").scrollIntoView({ behavior: "smooth" });
     });
+  }
 
-    if (filtradas.length === 0) {
-        const texto = conversasSalvas.length
-            ? "Nenhuma conversa com esse nome."
-            : "Suas conexões aceitas aparecerão aqui. Encontre pessoas em Explorar!";
-
-        const vazio = criarTexto("p", texto);
-        vazio.className = "estado-conversa";
-
-        listaConversas.appendChild(vazio);
-        return;
-    }
-
-    filtradas.forEach(function (conversa) {
-        const botao = document.createElement("button");
-        botao.type = "button";
-        botao.className = "linha-conversa";
-
-        const avatar = criarTexto("span", iniciais(conversa.nome));
-        avatar.className = "avatar-conversa";
-        avatar.setAttribute("aria-hidden", "true");
-
-        const resumo = document.createElement("span");
-        resumo.className = "resumo-conversa";
-
-        resumo.appendChild(criarTexto("strong", conversa.nome));
-
-        resumo.appendChild(
-            criarTexto(
-                "span",
-                conversa.ultima_mensagem || "Diga oi à sua nova conexão"
-            )
-        );
-
-        const data = dataMensagem(conversa.ultima_data);
-        const hora = criarTexto("time", "");
-
-        if (data) {
-            hora.dateTime = data.toISOString();
-
-            const hoje = new Date().toDateString();
-
-            hora.textContent = data.toDateString() === hoje
-                ? formatarHora(data)
-                : data.toLocaleDateString("pt-BR", {
-                    day: "2-digit",
-                    month: "2-digit"
-                });
-        }
-
-        botao.append(avatar, resumo, hora);
-
-        botao.addEventListener("click", function () {
-            abrirChat(conversa.id, conversa.nome);
-        });
-
-        listaConversas.appendChild(botao);
+  // Formulário de Cadastro
+  const formCadastro = document.getElementById("form-cadastro");
+  if (formCadastro) {
+    formCadastro.addEventListener("submit", (e) => {
+      e.preventDefault();
+      const nome = document.getElementById("nome-cadastro").value.trim();
+      const email = document.getElementById("email-cadastro").value.trim();
+      localStorage.setItem("la_usuario", JSON.stringify({ nome, email }));
+      atualizarStatusConta();
+      renderizarConexoes();
+      alert(`Conta criada com sucesso! Bem-vindo(a), ${nome}!`);
+      formCadastro.reset();
     });
-}
+  }
 
-async function carregarConversas() {
-    const versaoAtual = ++versaoConversas;
-
-    try {
-        const resposta = await fetch("/api/conversas");
-        const dados = await resposta.json();
-
-        if (versaoAtual !== versaoConversas) {
-            return;
-        }
-
-        if (!resposta.ok) {
-            conversasSalvas = [];
-            listaConversas.textContent = dados.mensagem;
-            return;
-        }
-
-        // Evita reconstruir a lista quando nada mudou.
-        const mudou =
-            JSON.stringify(conversasSalvas) !== JSON.stringify(dados);
-
-        conversasSalvas = dados;
-
-        if (mudou || listaConversas.children.length === 0) {
-            mostrarConversas();
-        }
-    } catch (erro) {
-        if (versaoAtual === versaoConversas) {
-            listaConversas.textContent =
-                "Não foi possível atualizar as conversas. Tente novamente.";
-        }
-    }
-}
-
-buscaConversa.addEventListener("input", mostrarConversas);
-atualizarConversas.addEventListener("click", carregarConversas);
-
-
-// Conversa aberta.
-function fecharConversa() {
-    versaoChat++;
-    conexaoAberta = null;
-
-    areaChat.hidden = true;
-    listaMensagens.replaceChildren();
-
-    delete listaMensagens.dataset.assinatura;
-
-    formularioMensagem.reset();
-    botaoEnviar.disabled = false;
-    avisoChat.textContent = "";
-}
-
-function mostrarMensagens(mensagens, forcarRolagem = false) {
-    const pertoDoFim =
-        listaMensagens.scrollHeight -
-        listaMensagens.scrollTop -
-        listaMensagens.clientHeight < 90;
-
-    const primeiraCarga =
-        !listaMensagens.querySelector(".mensagem-chat");
-
-    const posicaoAnterior = listaMensagens.scrollTop;
-
-    listaMensagens.replaceChildren();
-
-    listaMensagens.dataset.assinatura = JSON.stringify(mensagens);
-
-    if (mensagens.length === 0) {
-        const vazio = criarTexto(
-            "p",
-            "Toda conexão começa com um oi. Envie a primeira mensagem!"
-        );
-
-        vazio.className = "estado-conversa";
-        listaMensagens.appendChild(vazio);
-        return;
-    }
-
-    let ultimoDia = "";
-
-    mensagens.forEach(function (mensagem) {
-        const data = dataMensagem(mensagem.criada_em);
-        const dia = data ? data.toLocaleDateString("pt-BR") : "";
-
-        if (dia && dia !== ultimoDia) {
-            const divisor = criarTexto("p", dia);
-            divisor.className = "dia-conversa";
-
-            listaMensagens.appendChild(divisor);
-            ultimoDia = dia;
-        }
-
-        const bloco = document.createElement("div");
-
-        bloco.className = mensagem.minha
-            ? "mensagem-chat mensagem-minha"
-            : "mensagem-chat mensagem-recebida";
-
-        bloco.setAttribute(
-            "aria-label",
-            mensagem.minha ? "Você" : mensagem.nome
-        );
-
-        bloco.appendChild(criarTexto("p", mensagem.texto));
-
-        const hora = criarTexto(
-            "time",
-            data ? formatarHora(data) : ""
-        );
-
-        if (data) {
-            hora.dateTime = data.toISOString();
-        }
-
-        bloco.appendChild(hora);
-        listaMensagens.appendChild(bloco);
+  // Botão Sair
+  const btnSair = document.getElementById("botao-sair");
+  if (btnSair) {
+    btnSair.addEventListener("click", () => {
+      localStorage.removeItem("la_usuario");
+      atualizarStatusConta();
+      renderizarConexoes();
     });
-
-    if (primeiraCarga || pertoDoFim || forcarRolagem) {
-        listaMensagens.scrollTop = listaMensagens.scrollHeight;
-    } else {
-        listaMensagens.scrollTop = posicaoAnterior;
-    }
+  }
 }
 
-async function abrirChat(conexaoId, nome) {
-    fecharConversa();
+function atualizarStatusConta() {
+  const statusEl = document.getElementById("status-conta");
+  const btnSair = document.getElementById("botao-sair");
+  const usuario = JSON.parse(localStorage.getItem("la_usuario"));
 
-    conexaoAberta = conexaoId;
-    const versaoAtual = versaoChat;
+  if (!statusEl) return;
 
-    tituloChat.textContent = nome;
-    avatarChat.textContent = iniciais(nome);
-
-    mostrarTela("conversa");
-    window.location.hash = "tela-conversa";
-
-    listaMensagens.textContent = "Carregando mensagens...";
-
-    try {
-        const resposta = await fetch(
-            "/api/conexoes/" + conexaoId + "/mensagens"
-        );
-
-        const resultado = await resposta.json();
-
-        if (versaoAtual !== versaoChat) {
-            return;
-        }
-
-        if (!resposta.ok) {
-            listaMensagens.textContent = resultado.mensagem;
-            return;
-        }
-
-        mostrarMensagens(resultado.mensagens, true);
-        textoMensagem.focus();
-    } catch (erro) {
-        if (versaoAtual === versaoChat) {
-            listaMensagens.textContent =
-                "Não foi possível carregar a conversa. Confira o terminal.";
-        }
-    }
+  if (usuario) {
+    statusEl.innerHTML = `Conectado como <strong>${usuario.nome}</strong> (${usuario.email})`;
+    if (btnSair) btnSair.hidden = false;
+  } else {
+    statusEl.textContent = "Você ainda não entrou na sua conta. Crie uma conta ou entre abaixo para salvar conexões.";
+    if (btnSair) btnSair.hidden = true;
+  }
 }
 
-
-// Enviar mensagem.
-formularioMensagem.addEventListener("submit", async function (evento) {
-    evento.preventDefault();
-
-    if (conexaoAberta === null || botaoEnviar.disabled) {
-        return;
-    }
-
-    const texto = textoMensagem.value.trim();
-
-    if (!texto) {
-        avisoChat.textContent = "Escreva uma mensagem.";
-        return;
-    }
-
-    const conexaoId = conexaoAberta;
-    const versaoAtual = versaoChat;
-
-    botaoEnviar.disabled = true;
-    avisoChat.textContent = "Enviando...";
-
-    try {
-        const resposta = await fetch(
-            "/api/conexoes/" + conexaoId + "/mensagens",
-            {
-                method: "POST",
-                headers: {
-                    "Content-Type": "application/json"
-                },
-                body: JSON.stringify({
-                    texto: texto
-                })
-            }
-        );
-
-        const resultado = await resposta.json();
-
-        if (versaoAtual !== versaoChat) {
-            return;
-        }
-
-        if (!resposta.ok) {
-            avisoChat.textContent = resultado.mensagem;
-            return;
-        }
-
-        mostrarMensagens(resultado.mensagens, true);
-
-        if (textoMensagem.value.trim() === texto) {
-            formularioMensagem.reset();
-        }
-
-        avisoChat.textContent = "Mensagem enviada!";
-        textoMensagem.focus();
-    } catch (erro) {
-        if (versaoAtual === versaoChat) {
-            avisoChat.textContent =
-                "Não foi possível confirmar o envio. Feche e reabra a conversa antes de tentar novamente.";
-        }
-    } finally {
-        if (versaoAtual === versaoChat) {
-            botaoEnviar.disabled = false;
-        }
-    }
-});
-
-botaoFecharChat.addEventListener("click", function () {
-    fecharConversa();
-    window.location.hash = "tela-conversas";
-});
-
-
-// Navegação entre telas.
-const telasLA = {
-    inicio: [".apresentacao", "#sobre"],
-    explorar: ["#encontrar", "#moradores"],
-    conexoes: ["#conexoes"],
-    conversas: ["#conversas"],
-    destinos: ["#destinos", "#creators"],
-    assistente: ["#assistente"],
-    perfil: ["#perfil"],
-    cadastro: ["#cadastro"],
-    login: ["#login"],
-    conversa: ["#chat"]
-};
-
-function mostrarTela(nome) {
-    if (!Object.prototype.hasOwnProperty.call(telasLA, nome)) {
-        nome = "inicio";
-    }
-
-    document.querySelectorAll("main > section").forEach(function (secao) {
-        secao.hidden = secao.id !== "area-conta";
-    });
-
-    telasLA[nome].forEach(function (seletor) {
-        const secao = document.querySelector(seletor);
-
-        if (secao) {
-            secao.hidden = false;
-        }
-    });
-
-    const menuAtivo = nome === "conversa" ? "conversas" : nome;
-
-    document.querySelectorAll("nav a").forEach(function (link) {
-        if (link.getAttribute("href") === "#tela-" + menuAtivo) {
-            link.setAttribute("aria-current", "page");
-        } else {
-            link.removeAttribute("aria-current");
-        }
-    });
+function solicitarConexao(nome, cidade) {
+  const conexoes = JSON.parse(localStorage.getItem("la_conexoes") || "[]");
+  if (!conexoes.some(c => c.nome === nome)) {
+    conexoes.push({ nome, cidade, status: "Aceito" });
+    localStorage.setItem("la_conexoes", JSON.stringify(conexoes));
+  }
+  renderizarConexoes();
+  alert(`Conexão confirmada com ${nome} (${cidade})! Veja na seção Minhas conexões.`);
 }
 
-function navegarPeloEndereco() {
-    const hash = window.location.hash;
+function renderizarConexoes() {
+  const secaoConexoes = document.getElementById("conexoes");
+  if (!secaoConexoes) return;
 
-    const nome = hash.startsWith("#tela-")
-        ? hash.replace("#tela-", "")
-        : "inicio";
+  const conexoes = JSON.parse(localStorage.getItem("la_conexoes") || "[]");
+  let listaDiv = document.getElementById("lista-conexoes-ativas");
 
-    if (nome === "conversa" && conexaoAberta === null) {
-        window.location.hash = "tela-conversas";
-        return;
-    }
+  if (!listaDiv) {
+    listaDiv = document.createElement("div");
+    listaDiv.id = "lista-conexoes-ativas";
+    listaDiv.style.marginTop = "12px";
+    secaoConexoes.appendChild(listaDiv);
+  }
 
-    if (nome !== "conversa" && conexaoAberta !== null) {
-        fecharConversa();
-    }
-
-    mostrarTela(nome);
-
-    if (!trocandoConta) {
-        if (nome === "conversas") {
-            carregarConversas();
-        }
-
-        if (nome === "conexoes") {
-            carregarConexoes();
-        }
-    }
-
-    window.scrollTo({
-        top: 0,
-        behavior: "smooth"
-    });
+  if (conexoes.length === 0) {
+    listaDiv.innerHTML = "<p>Nenhuma conexão enviada ainda. Clique em <strong>Conectar</strong> em algum morador acima.</p>";
+  } else {
+    listaDiv.innerHTML = conexoes.map(c => `
+      <div style="border: 1px solid #ddd; padding: 10px; border-radius: 8px; margin-bottom: 8px; display: flex; justify-content: space-between; align-items: center;">
+        <span><strong>${c.nome}</strong> — ${c.cidade} (<em>${c.status}</em>)</span>
+        <button type="button" onclick="abrirConversa('${c.nome}')" style="padding: 6px 12px; border-radius: 6px; border: none; background: #111; color: #fff; cursor: pointer;">Conversar</button>
+      </div>
+    `).join("");
+  }
 }
 
-window.addEventListener("hashchange", navegarPeloEndereco);
+function abrirConversa(nome) {
+  const secaoConversas = document.getElementById("conversas");
+  if (secaoConversas) {
+    secaoConversas.scrollIntoView({ behavior: "smooth" });
+    const titulo = secaoConversas.querySelector("h3") || secaoConversas;
+    alert(`Conversa aberta com ${nome}! Role até a seção Conversas para enviar sua mensagem.`);
+  }
+}
 
+// ==========================================
+// 6. ASSISTENTE IA
+// ==========================================
+// ==========================================
+// 6. ASSISTENTE IA
+// ==========================================
+function perguntarIA() {
+  const input = document.getElementById("ia-input");
+  const box = document.getElementById("ia-mensagens");
+  const pergunta = input.value.trim();
+  if (!pergunta) return;
 
-// Atualização automática a cada cinco segundos.
-setInterval(async function () {
-    if (document.hidden || atualizandoChat || trocandoConta) {
-        return;
-    }
+  box.innerHTML += `<div style="background: #111; color: #fff; padding: 10px; border-radius: 8px; align-self: flex-end; max-width: 80%;">${pergunta}</div>`;
+  input.value = "";
 
-    if (window.location.hash === "#tela-conversas") {
-        carregarConversas();
-    }
+  let resposta = "Ótima pergunta! Filtre um morador desse destino na seção acima para conversar com quem já vive lá.";
+  const p = pergunta.toLowerCase();
 
-    if (conexaoAberta === null || botaoEnviar.disabled) {
-        return;
-    }
+  if (p.includes("aluguel") || p.includes("morar")) {
+    resposta = "💡 <strong>Dica de Aluguel:</strong> Antes de fechar contrato, pergunte a um morador local sobre bairros seguros, transporte próximo e caução exigida.";
+  } else if (p.includes("custo") || p.includes("dinheiro") || p.includes("caro")) {
+    resposta = "💰 <strong>Custo de Vida:</strong> Moradia (40% a 50%) e alimentação são os maiores gastos. Moradores locais podem te passar valores reais de supermercado.";
+  } else if (p.includes("estudar") || p.includes("faculdade") || p.includes("idioma")) {
+    resposta = "🎓 <strong>Estudos:</strong> Procure moradores com a tag <em>#estudos</em> para saber sobre validação de diploma, bolsas e rotina universitária.";
+  } else if (p.includes("santiago") || p.includes("chile")) {
+    resposta = "🇨🇱 <strong>Santiago:</strong> O transporte público (metrô e ônibus) funciona com o cartão Bip! e bairros como Providencia e Ñuñoa são muito procurados por estudantes.";
+  }
 
-    const conexaoId = conexaoAberta;
-    const versaoAtual = versaoChat;
+  setTimeout(() => {
+    box.innerHTML += `<div style="background: #e3f2fd; padding: 10px; border-radius: 8px; align-self: flex-start; max-width: 80%;">${resposta}</div>`;
+    box.scrollTop = box.scrollHeight;
+  }, 400);
+}
 
-    // Não aplica uma consulta iniciada antes de um novo envio.
-    const assinaturaAnterior = listaMensagens.dataset.assinatura;
-
-    atualizandoChat = true;
-
-    try {
-        const resposta = await fetch(
-            "/api/conexoes/" + conexaoId + "/mensagens"
-        );
-
-        const resultado = await resposta.json();
-
-        if (
-            versaoAtual !== versaoChat ||
-            botaoEnviar.disabled ||
-            assinaturaAnterior !== listaMensagens.dataset.assinatura
-        ) {
-            return;
-        }
-
-        if (resposta.ok) {
-            const assinatura = JSON.stringify(resultado.mensagens);
-
-            if (listaMensagens.dataset.assinatura !== assinatura) {
-                mostrarMensagens(resultado.mensagens);
-            }
-
-            if (avisoChat.textContent.startsWith("Conexão interrompida")) {
-                avisoChat.textContent = "";
-            }
-        } 
-        else if (resposta.status === 401 || resposta.status === 403) {
-            fecharConversa();
-            window.location.hash = "tela-conversas";
-        } 
-        else {
-            avisoChat.textContent =
-                "Não foi possível atualizar a conversa. Tentando novamente...";
-        }
-    } catch (erro) {
-        if (versaoAtual === versaoChat) {
-            avisoChat.textContent =
-                "Conexão interrompida. Tentando atualizar...";
-        }
-    } finally {
-        atualizandoChat = false;
-    }
-}, 5000);
-
-
-// Carregamento inicial.
-atualizarConta();
-carregarPerfil();
-carregarConexoes();
-carregarConversas();
-navegarPeloEndereco();
