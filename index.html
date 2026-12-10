@@ -22,15 +22,15 @@
         </div>
 
         <nav aria-label="Menu principal">
-            <a href="#tela-inicio">Início</a>
-            <a href="#tela-explorar">Explorar</a>
-            <a href="#tela-conexoes">Conexões</a>
-            <a href="#tela-conversas">Conversas</a>
-            <a href="#tela-destinos">Destinos</a>
-            <a href="#tela-assistente">Assistente IA</a>
-            <a href="#tela-perfil">Meu perfil</a>
-            <a href="#tela-cadastro">Criar conta</a>
-            <a href="#tela-login">Entrar</a>
+            <a href="#inicio">Início</a>
+            <a href="#encontrar">Explorar</a>
+            <a href="#conexoes">Conexões</a>
+            <a href="#conversas">Conversas</a>
+            <a href="#destinos">Destinos</a>
+            <a href="#assistente">Assistente IA</a>
+            <a href="#perfil">Meu perfil</a>
+            <a href="#cadastro">Criar conta</a>
+            <a href="#login">Entrar</a>
         </nav>
     </header>
 
@@ -62,7 +62,7 @@
                     como é a vida por lá.
                 </p>
 
-                <a class="botao" href="#tela-explorar">
+                <a class="botao" href="#encontrar">
                     Encontrar pessoas
                 </a>
             </div>
@@ -145,7 +145,7 @@
 
            <section class="secao" id="moradores">
     <h2>Conheça quem está lá</h2>
-    <div id="lista-moradores" aria-live="polite" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 16px; margin-top: 20px;"></div>
+    <div id="lista-moradores" aria-live="polite"></div>
 </section>
 
         <!-- Destinos -->
@@ -157,7 +157,7 @@
                 que você deseja visitar.
             </p>
 
-            <div id="mapa-destinos" style="height: 380px; width: 100%; border-radius: 12px; margin-top: 16px; z-index: 1;"></div>
+            <div id="mapa-destinos"></div>
 
         </section>
 
@@ -165,22 +165,22 @@
             <section class="secao" id="creators">
     <h2>LÁ Creators</h2>
     <p>Histórias e dicas reais de quem já vive no seu próximo destino.</p>
-    <div id="lista-creators" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px; margin-top: 16px;"></div>
+    <div id="lista-creators"></div>
 </section>
 
         <!-- Assistente -->
         <section class="secao" id="assistente">
             <h2>Assistente IA</h2>
 
-            <div class="ia-container" style="border: 1px solid #ddd; border-radius: 12px; padding: 16px; max-width: 600px; margin-top: 16px;">
-  <div id="ia-mensagens" style="height: 220px; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; margin-bottom: 12px; padding: 8px; background: #f9f9f9; border-radius: 8px;">
-    <div style="background: #e3f2fd; padding: 10px; border-radius: 8px; align-self: flex-start;">
+            <div class="ia-container">
+  <div id="ia-mensagens">
+    <div class="ia-mensagem-assistente">
       Olá! Sou o Assistente do <strong>LÁ</strong>. Pergunte sobre <em>aluguel</em>, <em>custo de vida</em>, <em>transporte</em> ou <em>estudos</em> em algum destino!
     </div>
   </div>
-  <div style="display: flex; gap: 8px;">
-    <input type="text" id="ia-input" placeholder="Ex: Como é o custo de vida em Lisboa?" style="flex: 1; padding: 10px; border-radius: 8px; border: 1px solid #ccc;">
-    <button type="button" onclick="perguntarIA()" style="padding: 10px 18px; border-radius: 8px; border: none; background: #111; color: #fff; cursor: pointer;">Perguntar</button>
+  <div class="ia-formulario">
+    <input type="text" id="ia-input" placeholder="Ex: Como é o custo de vida em Lisboa?">
+    <button type="button" class="botao-ia" onclick="perguntarIA()">Perguntar</button>
   </div>
 </div>
 
@@ -234,7 +234,7 @@
             <p id="mensagem-cadastro" aria-live="polite"></p>
             <p>
     Já tem uma conta?
-    <a href="#tela-login">Entrar</a>
+    <a href="#login">Entrar</a>
 </p>
         </section>
 
@@ -267,7 +267,7 @@
                     >
                     <p>
     Ainda não tem uma conta?
-    <a href="#tela-cadastro">Criar uma conta</a>
+    <a href="#cadastro">Criar uma conta</a>
 </p>
                 </div>
 

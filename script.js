@@ -66,15 +66,15 @@ function renderizarMoradores(cidadeFiltro, objetivoFiltro, temasFiltro) {
 
   container.innerHTML = filtrados.map(function (m) {
     const tags = m.temas.map(function (t) {
-      return '<span style="background: #f2f2f2; padding: 3px 8px; border-radius: 6px; font-size: 0.8rem;">#' + t + '</span>';
+      return '<span class="tag-interesse">#' + t + '</span>';
     }).join("");
     return (
-      '<article style="border: 1px solid #ddd; border-radius: 12px; padding: 16px; background: #fff;">' +
-        '<h3 style="margin: 0 0 4px 0;">' + m.nome + '</h3>' +
-        '<small style="color: #555;">📍 ' + m.cidade + ' • Foco: ' + m.objetivo + '</small>' +
-        '<p style="margin: 12px 0; font-size: 0.95rem;">' + m.bio + '</p>' +
-        '<div style="display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px;">' + tags + '</div>' +
-        '<button type="button" onclick="solicitarConexao(\'' + m.nome + '\', \'' + m.cidade + '\')" style="width: 100%; padding: 10px; border: none; border-radius: 8px; background: #111; color: #fff; cursor: pointer;">' +
+      '<article class="cartao-morador">' +
+        '<h3>' + m.nome + '</h3>' +
+        '<small class="cartao-morador-meta">📍 ' + m.cidade + ' • Foco: ' + m.objetivo + '</small>' +
+        '<p class="cartao-morador-bio">' + m.bio + '</p>' +
+        '<div class="cartao-morador-interesses">' + tags + '</div>' +
+        '<button type="button" class="botao-conexao" onclick="solicitarConexao(\'' + m.nome + '\', \'' + m.cidade + '\')">' +
           'Conectar com ' + m.nome.split(" ")[0] +
         '</button>' +
       '</article>'
@@ -87,11 +87,11 @@ function renderizarCreators() {
   if (!container) return;
   container.innerHTML = creatorsBanco.map(function (c) {
     return (
-      '<article style="border: 1px solid #ddd; border-radius: 12px; padding: 16px; background: #fafafa;">' +
-        '<span style="font-size: 0.8rem; font-weight: bold; color: #0066cc;">🎬 ' + c.destino + '</span>' +
-        '<h3 style="margin: 8px 0;">' + c.titulo + '</h3>' +
-        '<p style="font-size: 0.9rem; color: #444;">' + c.resumo + '</p>' +
-        '<small style="color: #777;">Por ' + c.autor + '</small>' +
+      '<article class="cartao-creator">' +
+        '<span class="destino-creator">🎬 ' + c.destino + '</span>' +
+        '<h3 class="titulo-creator">' + c.titulo + '</h3>' +
+        '<p class="resumo-creator">' + c.resumo + '</p>' +
+        '<small class="autor-creator">Por ' + c.autor + '</small>' +
       '</article>'
     );
   }).join("");
@@ -270,7 +270,6 @@ let historico = document.getElementById("historico-chat-la");
 if (!historico) {
 historico = document.createElement("div");
 historico.id = "historico-chat-la";
-historico.style.cssText = "min-height: 140px; max-height: 250px; overflow-y: auto; border: 1px solid #ddd; border-radius: 8px; padding: 12px; margin: 12px 0; display: flex; flex-direction: column; gap: 8px; background: #fafafa;";
 historico.innerHTML = 'Selecione uma conexão e envie uma mensagem abaixo.';
 inputMensagem.parentElement.insertBefore(historico, inputMensagem);
 }
