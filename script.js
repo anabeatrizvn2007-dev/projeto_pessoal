@@ -33,7 +33,7 @@ const vistasMapa = {
   JP: { centro: [36.2, 138], zoom: 5 }
 };
 
-let contatoAtivo = null;
+let conversaAtivaId = null;
 let watcherLocalizacao = null;
 let mapaDestinosLeaflet = null;
 let marcadoresViajantesMapa = [];
@@ -51,6 +51,7 @@ document.addEventListener("DOMContentLoaded", function () {
   configurarModalTermos();
   configurarFormularios();
   configurarChat();
+  configurarAssistenteTurismo();
 });
 
 function iniciarMapa() {
@@ -83,7 +84,7 @@ function iniciarMapa() {
       const botaoConversar = evento.popup.getElement().querySelector("[data-popup-conversa]");
       if (botaoConversar) {
         botaoConversar.addEventListener("click", function () {
-          abrirConversa(viajante.nome, viajante.cidade, viajante.avatar);
+          abrirConversa(viajante.nome, viajante.cidade, viajante.avatar, viajante.id);
         });
       }
     });
@@ -932,70 +933,375 @@ return (
 );
 }).join("");
 }
-function abrirConversa(nome, cidade, avatar) {
-contatoAtivo = { nome: nome, cidade: cidade };
-const listaConversas = document.getElementById("conversas");
-const secaoChat = document.getElementById("chat");
-if (listaConversas) listaConversas.hidden = true;
-if (!secaoChat) return;
+function obterArmazenamentoConversasMapa() {
+  const dados = JSON.parse(localStorage.getItem("la_chat_viajantes") || "null");
+  if (!dados) return { schemaVersion: 1, conversations: {} };
+  if (
+    dados.schemaVersion !== 1 ||
+    !dados.conversations ||
+    typeof dados.conversations !== "object" ||
+    Array.isArray(dados.conversations)
+  ) {
+    throw new Error("O histórico de conversas salvo tem um formato inválido.");
+  }
+  return dados;
+}
 
-secaoChat.hidden = false;
-document.getElementById("titulo-chat").textContent = "Conversando com " + nome;
-document.getElementById("avatar-chat").textContent = avatar || "🌍";
-document.getElementById("aviso-chat").textContent = "";
-secaoChat.scrollIntoView({ behavior: "smooth", block: "start" });
-document.getElementById("texto-mensagem").focus();
+function salvarArmazenamentoConversasMapa(dados) {
+  localStorage.setItem("la_chat_viajantes", JSON.stringify(dados));
 }
+
+function formatarDataHoraChat(valor) {
+  return new Date(valor).toLocaleString("pt-BR", {
+    dateStyle: "short",
+    timeStyle: "short"
+  });
+}
+
+function renderizarListaConversas() {
+  const lista = document.getElementById("lista-conversas");
+  const busca = document.getElementById("buscar-conversa");
+  if (!lista) return;
+
+  const dados = obterArmazenamentoConversasMapa();
+  const consulta = normalizarTextoTurismo(busca ? busca.value.trim() : "");
+  const conversas = Object.keys(dados.conversations).map(function (id) {
+    return { id: id, conversa: dados.conversations[id] };
+  }).sort(function (a, b) {
+    const dataA = new Date(a.conversa.updatedAt || a.conversa.createdAt).getTime();
+    const dataB = new Date(b.conversa.updatedAt || b.conversa.createdAt).getTime();
+    return dataB - dataA;
+  }).filter(function (item) {
+    const nomeLocal = normalizarTextoTurismo(item.conversa.nome + " " + item.conversa.cidade);
+    return !consulta || nomeLocal.includes(consulta);
+  });
+
+  if (conversas.length === 0) {
+    lista.innerHTML = consulta
+      ? '<p class="estado-lista-conversas">Nenhuma conversa corresponde à busca.</p>'
+      : '<p class="estado-lista-conversas">Suas conversas iniciadas pelo mapa aparecerão aqui.</p>';
+    return;
+  }
+
+  lista.innerHTML = conversas.map(function (item) {
+    const conversa = item.conversa;
+    const mensagens = Array.isArray(conversa.mensagens) ? conversa.mensagens : [];
+    const ultimaMensagem = mensagens.length ? mensagens[mensagens.length - 1].texto : "Conversa iniciada";
+    const resumo = ultimaMensagem.length > 44 ? ultimaMensagem.slice(0, 41) + "…" : ultimaMensagem;
+    const data = conversa.updatedAt || conversa.createdAt;
+    const ativo = item.id === conversaAtivaId;
+
+    return (
+      '<button type="button" class="linha-conversa' + (ativo ? " ativo" : "") + '"' +
+        ' data-id-conversa="' + escaparHTML(item.id) + '"' +
+        ' aria-current="' + (ativo ? "true" : "false") + '">' +
+        '<span class="avatar-conversa" aria-hidden="true">' + escaparHTML(conversa.avatar || "🌍") + '</span>' +
+        '<span class="resumo-conversa">' +
+          '<strong>' + escaparHTML(conversa.nome) + '</strong>' +
+          '<span>' + escaparHTML(resumo) + '</span>' +
+        '</span>' +
+        '<time datetime="' + escaparHTML(data) + '">' + escaparHTML(formatarDataHoraChat(data)) + '</time>' +
+      '</button>'
+    );
+  }).join("");
+}
+
+function renderizarMensagensConversa(id) {
+  const lista = document.getElementById("lista-mensagens");
+  if (!lista) return;
+
+  lista.textContent = "";
+  const dados = obterArmazenamentoConversasMapa();
+  const conversa = dados.conversations[id];
+  if (!conversa || !conversa.mensagens.length) {
+    const vazio = document.createElement("p");
+    vazio.className = "estado-conversa";
+    vazio.textContent = "Ainda não há mensagens. Escreva para iniciar a conversa.";
+    lista.appendChild(vazio);
+    return;
+  }
+
+  conversa.mensagens.forEach(function (mensagem) {
+    const item = document.createElement("article");
+    item.className = "mensagem-chat " + (mensagem.remetente === "eu" ? "mensagem-minha" : "mensagem-recebida");
+    const texto = document.createElement("p");
+    texto.textContent = mensagem.texto;
+    const horario = document.createElement("time");
+    horario.dateTime = mensagem.enviadaEm;
+    horario.textContent = "Você · " + formatarDataHoraChat(mensagem.enviadaEm);
+    item.appendChild(texto);
+    item.appendChild(horario);
+    lista.appendChild(item);
+  });
+
+  lista.scrollTop = lista.scrollHeight;
+}
+
+function abrirConversa(nome, cidade, avatar, id) {
+  const viajante = viajantesMapa.find(function (item) {
+    return item.id === id || (item.nome === nome && item.cidade === cidade);
+  });
+  if (!viajante) return;
+
+  const dados = obterArmazenamentoConversasMapa();
+  let conversa = dados.conversations[viajante.id];
+  if (!conversa) {
+    conversa = {
+      viajanteId: viajante.id,
+      nome: viajante.nome,
+      cidade: viajante.cidade,
+      avatar: viajante.avatar || avatar || "🌍",
+      mensagens: [],
+      createdAt: new Date().toISOString(),
+      updatedAt: null
+    };
+    dados.conversations[viajante.id] = conversa;
+  }
+  if (!Array.isArray(conversa.mensagens)) {
+    throw new Error("O histórico desta conversa tem um formato inválido.");
+  }
+  conversa.nome = viajante.nome;
+  conversa.cidade = viajante.cidade;
+  conversa.avatar = viajante.avatar || avatar || conversa.avatar || "🌍";
+  salvarArmazenamentoConversasMapa(dados);
+
+  conversaAtivaId = viajante.id;
+  document.getElementById("estado-chat-vazio").hidden = true;
+  document.getElementById("chat").hidden = false;
+  document.getElementById("titulo-chat").textContent = "Conversando com " + viajante.nome;
+  document.getElementById("avatar-chat").textContent = conversa.avatar;
+  document.getElementById("aviso-chat").textContent =
+    "Mensagens salvas neste navegador; não são entregues ao viajante sem um serviço de chat online.";
+  renderizarListaConversas();
+  renderizarMensagensConversa(conversaAtivaId);
+  document.getElementById("chat").scrollIntoView({ behavior: "smooth", block: "start" });
+  document.getElementById("texto-mensagem").focus();
+}
+
 function configurarChat() {
-const secaoConversas = document.getElementById("conversas") || document.querySelector('[id*="conversa"]');
-if (!secaoConversas) return;
-const inputs = secaoConversas.querySelectorAll("input, textarea");
-const inputMensagem = inputs[inputs.length - 1];
-const botoes = secaoConversas.querySelectorAll("button");
-const btnEnviar = botoes[botoes.length - 1];
-if (!inputMensagem || !btnEnviar) return;
-let historico = document.getElementById("historico-chat-la");
-if (!historico) {
-historico = document.createElement("div");
-historico.id = "historico-chat-la";
-historico.innerHTML = 'Selecione uma conexão e envie uma mensagem abaixo.';
-inputMensagem.parentElement.insertBefore(historico, inputMensagem);
+  const lista = document.getElementById("lista-conversas");
+  const busca = document.getElementById("buscar-conversa");
+  const botaoAtualizar = document.getElementById("atualizar-conversas");
+  const form = document.getElementById("form-mensagem");
+  const campoMensagem = document.getElementById("texto-mensagem");
+  const botaoFechar = document.getElementById("fechar-chat");
+
+  if (lista) {
+    lista.addEventListener("click", function (evento) {
+      const botao = evento.target.closest("[data-id-conversa]");
+      if (!botao || !lista.contains(botao)) return;
+      const dados = obterArmazenamentoConversasMapa();
+      const conversa = dados.conversations[botao.dataset.idConversa];
+      if (conversa) {
+        abrirConversa(conversa.nome, conversa.cidade, conversa.avatar, botao.dataset.idConversa);
+      }
+    });
+  }
+
+  if (busca) busca.addEventListener("input", renderizarListaConversas);
+  if (botaoAtualizar) botaoAtualizar.addEventListener("click", renderizarListaConversas);
+
+  if (botaoFechar) {
+    botaoFechar.addEventListener("click", function () {
+      document.getElementById("chat").hidden = true;
+      document.getElementById("estado-chat-vazio").hidden = false;
+      document.getElementById("aviso-chat").textContent = "";
+      conversaAtivaId = null;
+      renderizarListaConversas();
+    });
+  }
+
+  if (form && campoMensagem) {
+    form.addEventListener("submit", function (evento) {
+      evento.preventDefault();
+      const texto = campoMensagem.value.trim();
+      if (!texto || !conversaAtivaId) return;
+
+      const dados = obterArmazenamentoConversasMapa();
+      const conversa = dados.conversations[conversaAtivaId];
+      if (!conversa) {
+        throw new Error("A conversa ativa não foi encontrada no armazenamento local.");
+      }
+
+      const enviadaEm = new Date().toISOString();
+      conversa.mensagens.push({
+        remetente: "eu",
+        texto: texto,
+        enviadaEm: enviadaEm
+      });
+      conversa.updatedAt = enviadaEm;
+      salvarArmazenamentoConversasMapa(dados);
+      campoMensagem.value = "";
+      document.getElementById("aviso-chat").textContent =
+        "Mensagem salva neste navegador; ainda não foi enviada ao viajante.";
+      renderizarMensagensConversa(conversaAtivaId);
+      renderizarListaConversas();
+      campoMensagem.focus();
+    });
+  }
+
+  renderizarListaConversas();
 }
-btnEnviar.addEventListener("click", function (e) {
-e.preventDefault();
-const texto = inputMensagem.value.trim();
-if (!texto) return;
-const nomeContato = contatoAtivo ? contatoAtivo.nome : "Morador Local";
-const cidadeContato = contatoAtivo ? contatoAtivo.cidade : "seu destino";
-historico.innerHTML += '' + texto + '';
-inputMensagem.value = "";
-historico.scrollTop = historico.scrollHeight;
-setTimeout(function () {
-historico.innerHTML += '' + nomeContato + ': Oi! Tudo ótimo por aqui em ' + cidadeContato + '. Sobre "' + texto + '", posso te ajudar sim! O que você gostaria de saber primeiro?';
-historico.scrollTop = historico.scrollHeight;
-}, 600);
-});
+
+function normalizarTextoTurismo(texto) {
+  return String(texto || "")
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "");
 }
+
+function encontrarPaisNaPergunta(pergunta) {
+  const texto = normalizarTextoTurismo(pergunta);
+  const aliases = [
+    { code: "BR", terms: ["brasil", "brazil", "rio de janeiro", "joao pessoa"] },
+    { code: "CL", terms: ["chile", "santiago"] },
+    { code: "PT", terms: ["portugal", "lisboa", "sintra"] },
+    { code: "IE", terms: ["irlanda", "ireland", "dublin", "galway"] },
+    { code: "TW", terms: ["taiwan", "taipei"] },
+    { code: "JP", terms: ["japao", "japan", "toquio", "tokyo", "kyoto", "osaka"] }
+  ];
+  const pais = aliases.find(function (item) {
+    return item.terms.some(function (termo) { return texto.includes(termo); });
+  });
+  return pais ? pais.code : null;
+}
+
+function nomePaisPorCodigo(codigo) {
+  const viajante = viajantesMapa.find(function (item) {
+    return item.paisCode === codigo;
+  });
+  return viajante ? viajante.pais : null;
+}
+
+function preposicaoPaisPorCodigo(codigo) {
+  return {
+    BR: "no Brasil",
+    CL: "no Chile",
+    PT: "em Portugal",
+    IE: "na Irlanda",
+    TW: "em Taiwan",
+    JP: "no Japão"
+  }[codigo] || "";
+}
+
+function gerarRespostaAssistenteTurismo(pergunta) {
+  const texto = normalizarTextoTurismo(pergunta);
+  const filtroPais = filtroAtualMapa.tipo === "country" ? filtroAtualMapa.valor : null;
+  const codigoPais = encontrarPaisNaPergunta(pergunta) || filtroPais;
+  const pais = codigoPais ? nomePaisPorCodigo(codigoPais) : null;
+  const nomeRegiao = filtroAtualMapa.tipo === "region"
+    ? ({ "south-america": "América do Sul", europe: "Europa", "east-asia": "Ásia Oriental" }[filtroAtualMapa.valor])
+    : null;
+  const menciona = function (termos) {
+    return termos.some(function (termo) { return texto.includes(termo); });
+  };
+
+  if (menciona(["como usar o mapa", "usar o mapa", "mapa", "marcador", "localizacao"])) {
+    if (pais) {
+      return "O mapa está filtrado por " + pais + ". Use “Ver no mapa” para centralizar um viajante e abra o marcador para ver o perfil ou iniciar uma conversa. Seu marcador pessoal só aparece neste navegador quando o compartilhamento está ativo.";
+    }
+    if (nomeRegiao) {
+      return "O mapa está destacando " + nomeRegiao + ". Escolha um país para filtrar os viajantes, ou clique em “Mundo” para ver todos os destinos.";
+    }
+    return "Use os filtros acima do mapa para escolher uma região ou país. Os cartões e marcadores mostram viajantes de exemplo; clique em um marcador para ver o perfil e iniciar uma conversa.";
+  }
+
+  if (menciona(["visto", "documento", "passaporte", "imigracao", "entrada", "fronteira"])) {
+    const destino = pais ? " para " + pais : " do destino escolhido";
+    return "Sobre documentos" + destino + ": as exigências variam conforme sua nacionalidade, motivo e duração da viagem. Confira validade do passaporte, autorização ou visto aplicável e regras de trânsito diretamente nos canais oficiais de imigração e consulado antes de comprar passagens.";
+  }
+
+  if (menciona(["seguranca", "seguro", "golpe", "perigo"])) {
+    const contexto = pais ? " " + preposicaoPaisPorCodigo(codigoPais) : " durante a viagem";
+    const dicaLocal = codigoPais === "TW"
+      ? " Em Taiwan, acompanhe alertas de clima e transporte e siga as orientações locais."
+      : (codigoPais === "BR"
+        ? " No Brasil, prefira transporte confiável, guarde objetos de valor e confirme a segurança do trajeto com fontes locais."
+        : "");
+    return "Dicas de segurança" + contexto + ": mantenha documentos e cópias em locais separados, use transporte identificado, cuide de seus pertences em áreas movimentadas e compartilhe seu roteiro com alguém de confiança." + dicaLocal + " Consulte também os avisos oficiais mais recentes.";
+  }
+
+  if (menciona(["costume", "cultura", "etiqueta", "cumpriment", "respeito", "tradicao"])) {
+    const dicas = {
+      TW: " Em Taiwan, observe as regras de cada templo e retire os sapatos quando houver indicação ou convite.",
+      BR: " No Brasil, costumes variam bastante por região; pergunte antes de fotografar pessoas e respeite as normas de cada espaço.",
+      CL: " No Chile, siga as orientações locais em áreas naturais e respeite as regras de conservação dos parques.",
+      PT: " Em Portugal, respeite filas e o patrimônio histórico, especialmente em bairros residenciais e locais religiosos.",
+      IE: " Na Irlanda, respeite filas e horários e peça autorização antes de fotografar pessoas ou propriedades privadas.",
+      JP: " No Japão, é comum manter a voz baixa no transporte público, formar filas e seguir as regras de calçados indicadas em cada local."
+    };
+    return "Para costumes e etiqueta" + (pais ? " " + preposicaoPaisPorCodigo(codigoPais) : "") + ": observe o comportamento local, respeite regras em espaços religiosos e peça permissão antes de fotografar pessoas." + (codigoPais && dicas[codigoPais] ? dicas[codigoPais] : "");
+  }
+
+  if (menciona(["roteiro", "itinerario", "visitar", "dias", "passeio", "conhecer"])) {
+    const roteiros = {
+      BR: "No Brasil, um roteiro curto pode combinar João Pessoa e Recife; para outros lugares, considere as grandes distâncias e o clima regional.",
+      CL: "No Chile, reserve dias para Santiago e Valparaíso; se incluir o Atacama, planeje deslocamentos e aclimatação à altitude.",
+      PT: "Em Portugal, combine Lisboa com um dia em Sintra; acrescente Porto se tiver mais tempo.",
+      IE: "Na Irlanda, combine Dublin com Galway e reserve tempo para deslocamentos e mudanças de clima.",
+      TW: "Em Taiwan, comece por Taipei, explore mercados noturnos e reserve um dia para um passeio fora da capital.",
+      JP: "No Japão, um primeiro roteiro pode combinar Tóquio, Kyoto e Osaka, conferindo tempos de trem antes de definir cada dia."
+    };
+    return pais && roteiros[codigoPais]
+      ? "Sugestão de roteiro — " + pais + ": " + roteiros[codigoPais] + " Ajuste o ritmo à duração da viagem."
+      : "Para montar um roteiro, escolha uma cidade-base, agrupe atrações por região e deixe margem para deslocamentos. Selecione um país no mapa ou cite o destino para receber uma sugestão mais específica.";
+  }
+
+  if (pais) {
+    const dicas = {
+      BR: "No Brasil, confira distâncias e clima antes de combinar cidades: as regiões são muito diferentes. João Pessoa é uma boa base para explorar praias e gastronomia local.",
+      CL: "Em Santiago, o metrô ajuda a circular pela cidade. Para passeios fora dela, verifique horários e condições de transporte com antecedência.",
+      PT: "Em Lisboa, considere o relevo ao planejar caminhadas e use transporte público para conectar bairros. Sintra é uma opção de passeio de um dia.",
+      IE: "Em Dublin, leve roupas em camadas e confira o clima e os horários antes de passeios fora da cidade.",
+      TW: "Em Taipei, o metrô facilita os deslocamentos e os mercados noturnos são uma forma popular de experimentar a culinária local.",
+      JP: "No Japão, planeje os deslocamentos de trem com antecedência e confira as regras de cada atração e hospedagem."
+    };
+    return "Dica para " + pais + ": " + dicas[codigoPais] + " Quer saber sobre segurança, documentos, costumes ou roteiro?";
+  }
+
+  return "Posso ajudar com destinos, segurança, documentos e vistos, costumes locais ou roteiros. Cite um país do mapa — Brasil, Chile, Portugal, Irlanda, Taiwan ou Japão — ou filtre um país para receber dicas contextualizadas.";
+}
+
+function adicionarMensagemAssistente(texto, tipo) {
+  const caixa = document.getElementById("ia-mensagens");
+  const mensagem = document.createElement("div");
+  mensagem.className = "ia-mensagem ia-mensagem-" + tipo;
+  const conteudo = document.createElement("p");
+  conteudo.textContent = texto;
+  mensagem.appendChild(conteudo);
+  caixa.appendChild(mensagem);
+  caixa.scrollTop = caixa.scrollHeight;
+}
+
 function perguntarIA() {
-const input = document.getElementById("ia-input");
-const box = document.getElementById("ia-mensagens");
-const pergunta = input.value.trim();
-if (!pergunta) return;
-box.innerHTML += '' + pergunta + '';
-input.value = "";
-let resposta = "Ótima pergunta! Filtre um morador desse destino na seção acima para conversar com quem já vive lá.";
-const p = pergunta.toLowerCase();
-if (p.includes("aluguel") || p.includes("morar")) {
-resposta = "💡 Dica de Aluguel: Antes de fechar contrato, pergunte a um morador local sobre bairros seguros, transporte próximo e caução exigida.";
-} else if (p.includes("custo") || p.includes("dinheiro") || p.includes("caro")) {
-resposta = "💰 Custo de Vida: Moradia (40% a 50%) e alimentação são os maiores gastos. Moradores locais podem te passar valores reais de supermercado.";
-} else if (p.includes("estudar") || p.includes("faculdade") || p.includes("idioma")) {
-resposta = "🎓 Estudos: Procure moradores com a tag #estudos para saber sobre validação de diploma, bolsas e rotina universitária.";
-} else if (p.includes("santiago") || p.includes("chile")) {
-resposta = "🇨🇱 Santiago: O transporte público funciona com o cartão Bip! e bairros como Providencia e Ñuñoa são muito procurados por estudantes.";
+  const input = document.getElementById("ia-input");
+  const pergunta = input.value.trim();
+  if (!pergunta) return;
+
+  adicionarMensagemAssistente(pergunta, "usuario");
+  input.value = "";
+  adicionarMensagemAssistente(gerarRespostaAssistenteTurismo(pergunta), "assistente");
+  input.focus();
 }
-setTimeout(function () {
-box.innerHTML += '' + resposta + '';
-box.scrollTop = box.scrollHeight;
-}, 400);
+
+function configurarAssistenteTurismo() {
+  const form = document.getElementById("ia-formulario");
+  const sugestoes = document.getElementById("ia-perguntas-rapidas");
+  const input = document.getElementById("ia-input");
+
+  if (form) {
+    form.addEventListener("submit", function (evento) {
+      evento.preventDefault();
+      perguntarIA();
+    });
+  }
+
+  if (sugestoes) {
+    sugestoes.addEventListener("click", function (evento) {
+      const botao = evento.target.closest("[data-pergunta-rapida]");
+      if (!botao || !sugestoes.contains(botao)) return;
+      input.value = botao.dataset.perguntaRapida;
+      perguntarIA();
+    });
+  }
 }

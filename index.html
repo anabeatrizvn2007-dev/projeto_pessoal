@@ -238,16 +238,28 @@
             <h2>Assistente IA</h2>
 
             <div class="ia-container">
-  <div id="ia-mensagens">
-    <div class="ia-mensagem-assistente">
-      Olá! Sou o Assistente do <strong>LÁ</strong>. Pergunte sobre <em>aluguel</em>, <em>custo de vida</em>, <em>transporte</em> ou <em>estudos</em> em algum destino!
-    </div>
-  </div>
-  <div class="ia-formulario">
-    <input type="text" id="ia-input" placeholder="Ex: Como é o custo de vida em Lisboa?">
-    <button type="button" class="botao-ia" onclick="perguntarIA()">Perguntar</button>
-  </div>
-</div>
+                <p class="ia-introducao">
+                    Dicas locais de viagem, sem enviar suas perguntas para serviços externos.
+                </p>
+                <div id="ia-mensagens" role="log" aria-live="polite" aria-label="Conversa com o assistente de turismo">
+                    <div class="ia-mensagem ia-mensagem-assistente">
+                        Olá! Posso ajudar com destinos, segurança, documentos, costumes e roteiros. Selecione um país no mapa para receber dicas contextualizadas.
+                    </div>
+                </div>
+                <div id="ia-perguntas-rapidas" class="ia-perguntas-rapidas" aria-label="Sugestões de perguntas">
+                    <button type="button" class="pergunta-rapida" data-pergunta-rapida="Dicas para Taiwan">Dicas para Taiwan</button>
+                    <button type="button" class="pergunta-rapida" data-pergunta-rapida="Segurança ao viajar">Segurança ao viajar</button>
+                    <button type="button" class="pergunta-rapida" data-pergunta-rapida="Como usar o mapa">Como usar o mapa</button>
+                </div>
+                <form id="ia-formulario" class="ia-formulario">
+                    <label class="somente-leitor" for="ia-input">Sua pergunta sobre viagens</label>
+                    <input type="text" id="ia-input" maxlength="300" placeholder="Ex.: O que visitar em Lisboa?">
+                    <button type="submit" class="botao-ia">Perguntar</button>
+                </form>
+                <p class="ia-aviso">
+                    As respostas são dicas gerais. Confirme regras de entrada e orientações atualizadas em fontes oficiais.
+                </p>
+            </div>
 
         </section>
 
@@ -619,96 +631,50 @@
             </div>
         </section>
 
-        <!-- Lista de conversas -->
-        <section class="secao central-conversas" id="conversas" hidden>
-            <div class="cabecalho-conversas">
-                <div>
-                    <p class="destaque">
-                        Suas conexões, mais perto
+        <!-- Conversas e chat -->
+        <section class="secao central-conversas" id="conversas">
+            <aside class="painel-lista-conversas" aria-label="Conversas com viajantes">
+                <div class="cabecalho-conversas">
+                    <div>
+                        <p class="destaque">Suas conexões, mais perto</p>
+                        <h2>Conversas</h2>
+                    </div>
+                    <button type="button" id="atualizar-conversas" class="botao-discreto">Atualizar</button>
+                </div>
+
+                <label class="rotulo-busca" for="buscar-conversa">Buscar uma conversa</label>
+                <input type="search" id="buscar-conversa" placeholder="Buscar pelo nome..." autocomplete="off">
+                <div id="lista-conversas" aria-live="polite"></div>
+            </aside>
+
+            <div class="conteudo-conversa">
+                <div id="estado-chat-vazio" class="estado-chat-vazio" role="status">
+                    <h3>Abra uma conversa</h3>
+                    <p>Escolha um viajante no mapa para iniciar. As mensagens deste protótipo ficam salvas somente neste navegador.</p>
+                </div>
+
+                <section class="secao" id="chat" hidden>
+                    <div class="topo-chat">
+                        <button type="button" id="fechar-chat" aria-label="Fechar conversa">←</button>
+                        <span class="avatar-conversa" id="avatar-chat" aria-hidden="true"></span>
+                        <div>
+                            <h2 id="titulo-chat">Conversa</h2>
+                            <p>Histórico salvo neste navegador</p>
+                        </div>
+                    </div>
+
+                    <div id="lista-mensagens" role="log" aria-live="polite" aria-label="Mensagens da conversa"></div>
+
+                    <form id="form-mensagem">
+                        <label class="somente-leitor" for="texto-mensagem">Sua mensagem</label>
+                        <textarea id="texto-mensagem" name="mensagem" rows="1" maxlength="2000" placeholder="Escreva uma mensagem..." required></textarea>
+                        <button type="submit" aria-label="Salvar mensagem">Enviar ↗</button>
+                    </form>
+                    <p id="aviso-chat" role="status" class="aviso-chat-local">
+                        As mensagens ficam neste dispositivo e ainda não são entregues a outros usuários.
                     </p>
-
-                    <h2>Conversas</h2>
-                </div>
-
-                <button
-                    type="button"
-                    id="atualizar-conversas"
-                    class="botao-discreto"
-                >
-                    Atualizar
-                </button>
+                </section>
             </div>
-
-            <label class="rotulo-busca" for="buscar-conversa">
-                Buscar uma conversa
-            </label>
-
-            <input
-                type="search"
-                id="buscar-conversa"
-                placeholder="Buscar pelo nome..."
-                autocomplete="off"
-            >
-
-            <div id="lista-conversas" aria-live="polite"></div>
-        </section>
-
-        <!-- Conversa aberta -->
-        <section class="secao" id="chat" hidden>
-            <div class="topo-chat">
-                <button
-                    type="button"
-                    id="fechar-chat"
-                    aria-label="Voltar às conversas"
-                >
-                    ←
-                </button>
-
-                <span
-                    class="avatar-conversa"
-                    id="avatar-chat"
-                    aria-hidden="true"
-                ></span>
-
-                <div>
-                    <h2 id="titulo-chat">Conversa</h2>
-                    <p>Conexão no LÁ</p>
-                </div>
-            </div>
-
-            <div
-                id="lista-mensagens"
-                role="log"
-                aria-live="polite"
-                aria-label="Mensagens da conversa"
-            ></div>
-
-            <form id="form-mensagem">
-                <label
-                    class="somente-leitor"
-                    for="texto-mensagem"
-                >
-                    Sua mensagem
-                </label>
-
-                <textarea
-                    id="texto-mensagem"
-                    name="mensagem"
-                    rows="1"
-                    maxlength="2000"
-                    placeholder="Escreva uma mensagem..."
-                    required
-                ></textarea>
-
-                <button
-                    type="submit"
-                    aria-label="Enviar mensagem"
-                >
-                    Enviar ↗
-                </button>
-            </form>
-
-            <p id="aviso-chat" role="status"></p>
         </section>
 
         <!-- Sobre -->

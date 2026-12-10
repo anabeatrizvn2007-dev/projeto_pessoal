@@ -1459,6 +1459,226 @@ textarea:focus {
     box-shadow: var(--shadow-card-hover);
 }
 
+.ia-container {
+    max-width: 860px;
+}
+
+.ia-introducao,
+.ia-aviso {
+    margin: 0 0 12px;
+    color: var(--color-muted);
+    font-size: 0.88rem;
+}
+
+#ia-mensagens {
+    height: clamp(240px, 30vw, 340px);
+    padding: 14px;
+}
+
+.ia-mensagem {
+    max-width: min(88%, 620px);
+    padding: 11px 14px;
+    border-radius: 14px;
+    overflow-wrap: anywhere;
+}
+
+.ia-mensagem p {
+    margin: 0;
+    white-space: pre-wrap;
+}
+
+.ia-mensagem-usuario {
+    align-self: flex-end;
+    background-color: var(--color-accent-soft);
+    color: var(--color-forest-950);
+}
+
+.ia-mensagem-assistente {
+    background-color: var(--color-forest-100);
+    color: var(--color-ink);
+}
+
+.ia-perguntas-rapidas {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin: 0 0 12px;
+}
+
+.pergunta-rapida {
+    min-height: 40px;
+    padding: 8px 12px;
+    border: 1px solid var(--color-border);
+    border-radius: 999px;
+    background-color: var(--color-surface);
+    color: var(--color-forest-800);
+    font-size: 0.82rem;
+    box-shadow: none;
+}
+
+.pergunta-rapida:hover {
+    border-color: var(--color-accent);
+    background-color: var(--color-accent-soft);
+    color: var(--color-accent);
+    box-shadow: none;
+    transform: none;
+}
+
+.ia-aviso {
+    margin: 10px 0 0;
+    font-size: 0.76rem;
+}
+
+.central-conversas {
+    display: grid;
+    grid-template-columns: minmax(230px, 310px) minmax(0, 1fr);
+    align-items: stretch;
+    gap: 20px;
+    width: min(1120px, calc(100% - 40px));
+    max-width: none;
+}
+
+.painel-lista-conversas,
+.conteudo-conversa {
+    min-width: 0;
+}
+
+.painel-lista-conversas {
+    padding: 18px;
+    border: 1px solid var(--color-border-light);
+    border-radius: var(--radius-card);
+    background-color: var(--color-surface);
+}
+
+.painel-lista-conversas .cabecalho-conversas {
+    margin-bottom: 16px;
+}
+
+.painel-lista-conversas .cabecalho-conversas h2 {
+    margin-bottom: 0;
+}
+
+.painel-lista-conversas .botao-discreto {
+    min-height: 40px;
+    padding: 8px 10px;
+}
+
+#lista-conversas {
+    display: grid;
+    gap: 8px;
+    max-height: 540px;
+    overflow-y: auto;
+}
+
+#lista-conversas .linha-conversa {
+    min-width: 0;
+    padding: 12px 8px;
+    border-radius: var(--radius-control);
+}
+
+#lista-conversas .linha-conversa.ativo,
+#lista-conversas .linha-conversa[aria-current="true"] {
+    border-color: var(--color-forest-100);
+    background-color: var(--color-forest-050);
+}
+
+#lista-conversas .resumo-conversa {
+    min-width: 0;
+}
+
+#lista-conversas .resumo-conversa > span {
+    font-size: 0.75rem;
+}
+
+#lista-conversas .linha-conversa time {
+    max-width: 76px;
+    white-space: normal;
+    font-size: 0.65rem;
+}
+
+.estado-lista-conversas {
+    margin: 0;
+    padding: 16px 8px;
+    color: var(--color-muted);
+    font-size: 0.86rem;
+}
+
+.conteudo-conversa {
+    display: flex;
+    min-height: 420px;
+}
+
+.estado-chat-vazio {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    min-width: 0;
+    padding: 32px;
+    border: 1px dashed var(--color-border);
+    border-radius: var(--radius-card);
+    background-color: var(--color-forest-050);
+    color: var(--color-muted);
+    text-align: center;
+}
+
+.estado-chat-vazio[hidden] {
+    display: none;
+}
+
+.estado-chat-vazio h3 {
+    margin: 0 0 8px;
+    color: var(--color-forest-950);
+}
+
+.estado-chat-vazio p {
+    max-width: 440px;
+    margin: 0;
+}
+
+#conversas #chat.secao {
+    flex: 1;
+    width: 100%;
+    max-width: none;
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+}
+
+.aviso-chat-local {
+    margin: 0;
+    padding: 0 22px 12px;
+    color: var(--color-muted);
+    font-size: 0.75rem;
+}
+
+@media (max-width: 700px) {
+    .central-conversas {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 14px;
+    }
+
+    .painel-lista-conversas {
+        padding: 16px;
+    }
+
+    #lista-conversas {
+        display: flex;
+        max-height: none;
+        overflow-x: auto;
+        overscroll-behavior-x: contain;
+    }
+
+    #lista-conversas .linha-conversa {
+        flex: 0 0 min(82vw, 270px);
+    }
+
+    .conteudo-conversa {
+        min-height: 320px;
+    }
+}
+
 .modal-termos::backdrop {
     background-color: rgba(18, 38, 31, 0.58);
     backdrop-filter: blur(3px);
