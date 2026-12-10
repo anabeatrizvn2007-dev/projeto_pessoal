@@ -110,7 +110,80 @@ let marcadoresViajantesMapa = [];
 let marcadorUsuarioMapa = null;
 let filtroAtualMapa = { tipo: "all", valor: "all" };
 
+function obterTelaParaHash(hash) {
+  const id = String(hash || "").replace(/^#/, "");
+  if (!id || id === "inicio") return "inicio";
+  const alvo = document.getElementById(decodeURIComponent(id));
+  const tela = alvo && alvo.closest("[data-tela]");
+  return tela ? tela.dataset.tela : null;
+}
+
+function ativarTelaPeloHash(rolarTopo) {
+  const hash = window.location.hash || "#inicio";
+  const id = decodeURIComponent(hash.slice(1));
+  const telaAtiva = obterTelaParaHash(hash) || "inicio";
+  const subtelaConta = telaAtiva === "conta"
+    ? (document.getElementById(id) && document.getElementById(id).dataset.subtela) || "perfil"
+    : "";
+
+  document.querySelectorAll("main [data-tela]").forEach(function (elemento) {
+    const visivel = elemento.dataset.tela === telaAtiva &&
+      (telaAtiva !== "conta" || elemento.dataset.subtela === subtelaConta);
+    elemento.hidden = !visivel;
+  });
+
+  document.querySelectorAll(".cabecalho nav a[href^='#']").forEach(function (link) {
+    const rotaLink = obterTelaParaHash(link.getAttribute("href"));
+    const linkAtivo = rotaLink === telaAtiva &&
+      (telaAtiva !== "conta" || link.getAttribute("href").slice(1) === id);
+    if (linkAtivo) {
+      link.setAttribute("aria-current", "page");
+    } else {
+      link.removeAttribute("aria-current");
+    }
+  });
+
+  if (telaAtiva === "explorar" && mapaDestinosLeaflet) {
+    window.requestAnimationFrame(function () {
+      mapaDestinosLeaflet.invalidateSize({ pan: false });
+    });
+  }
+  if (rolarTopo) {
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }
+}
+
+function navegarParaHash(id) {
+  const hash = "#" + encodeURIComponent(id);
+  if (window.location.hash !== hash) {
+    window.history.pushState(null, "", hash);
+  }
+  ativarTelaPeloHash(true);
+}
+
+function configurarNavegacaoTelas() {
+  ativarTelaPeloHash(false);
+
+  document.addEventListener("click", function (evento) {
+    if (evento.defaultPrevented) return;
+    const link = evento.target.closest("a[href^='#']");
+    if (!link) return;
+    const hash = link.getAttribute("href").slice(1);
+    if (!hash || !obterTelaParaHash(hash)) return;
+    evento.preventDefault();
+    navegarParaHash(hash);
+  });
+
+  window.addEventListener("hashchange", function () {
+    ativarTelaPeloHash(true);
+  });
+  window.addEventListener("popstate", function () {
+    ativarTelaPeloHash(true);
+  });
+}
+
 document.addEventListener("DOMContentLoaded", function () {
+  configurarNavegacaoTelas();
   iniciarMapa();
   renderizarMoradores();
   renderizarCreators();
@@ -251,7 +324,7 @@ function criarPopupUsuarioMapa(usuario) {
 function configurarFiltrosMapa() {
   const filtros = document.getElementById("filtros-mapa");
   const botaoMinhaLocalizacao = document.getElementById("botao-minha-localizacao");
-  const lista = document.getElementById("lista-viajantes-mapa");
+  const listas = document.querySelectorAll("#lista-viajantes-mapa, #lista-viajantes-conexoes");
 
   if (filtros) {
     filtros.addEventListener("click", function (evento) {
@@ -261,13 +334,13 @@ function configurarFiltrosMapa() {
     });
   }
 
-  if (lista) {
+  listas.forEach(function (lista) {
     lista.addEventListener("click", function (evento) {
       const botao = evento.target.closest("[data-centralizar-viajante]");
       if (!botao || !lista.contains(botao)) return;
       centralizarViajanteMapa(botao.dataset.centralizarViajante);
     });
-  }
+  });
 
   if (botaoMinhaLocalizacao) {
     botaoMinhaLocalizacao.addEventListener("click", function () {
@@ -348,15 +421,22 @@ function registrarMensagemNaoLida(id) {
 }
 
 function renderizarViajantesMapa() {
-  const lista = document.getElementById("lista-viajantes-mapa");
+  const listas = [
+    document.getElementById("lista-viajantes-mapa"),
+    document.getElementById("lista-viajantes-conexoes")
+  ].filter(Boolean);
   const status = document.getElementById("status-mapa");
+  const statusRede = document.getElementById("status-rede-viajantes");
   const quantidade = document.getElementById("quantidade-viajantes-mapa");
-  if (!lista || !status || !quantidade) return;
+  if (!listas.length || !status || !quantidade) return;
 
   if (usarSupabase && !usuarioSupabase) {
     quantidade.textContent = "";
-    lista.innerHTML = '<p class="estado-lista-conversas">Entre para ver viajantes que estão compartilhando a localização.</p>';
+    listas.forEach(function (lista) {
+      lista.innerHTML = '<p class="estado-lista-conversas">Entre para ver viajantes que estão compartilhando a localização.</p>';
+    });
     status.textContent = "Os perfis e as localizações são exibidos somente para usuários autenticados.";
+    if (statusRede) statusRede.textContent = status.textContent;
     return;
   }
 
@@ -367,36 +447,55 @@ function renderizarViajantesMapa() {
   status.textContent = usarSupabase && visiveis.length === 0
     ? "Nenhum perfil com localização ativa foi encontrado em " + tituloFiltro + "."
     : visiveis.length + (visiveis.length === 1 ? " pessoa encontrada em " : " pessoas encontradas em ") + tituloFiltro + ".";
-
-  if (!visiveis.length) {
-    lista.innerHTML = usarSupabase
-      ? '<p class="estado-lista-conversas">Quando alguém compartilhar a localização, aparecerá aqui.</p>'
-      : "";
-    return;
+  if (statusRede) {
+    statusRede.textContent = viajantesMapa.length
+      ? viajantesMapa.length + (viajantesMapa.length === 1 ? " perfil ativo disponível." : " perfis ativos disponíveis.")
+      : "Nenhum perfil ativo está disponível no momento.";
   }
 
-  lista.innerHTML = visiveis.map(function (viajante) {
-    const interesses = viajante.interesses.map(function (interesse) {
-      return '<span class="tag-interesse-mapa">' + escaparHTML(interesse) + '</span>';
-    }).join("");
-    const badgeNaoLidas = criarBadgeNaoLidas(obterContagemNaoLidas(viajante.id), "badge-conversa");
+  if (!visiveis.length) {
+    const mensagem = usarSupabase
+      ? '<p class="estado-lista-conversas">Quando alguém compartilhar a localização, aparecerá aqui.</p>'
+      : "";
+    const listaMapa = document.getElementById("lista-viajantes-mapa");
+    if (listaMapa) listaMapa.innerHTML = mensagem;
+  }
 
-    return (
-      '<article class="cartao-viajante-mapa">' +
-        criarAvatarMarkup(viajante.avatar, viajante.nome, "avatar-viajante-mapa") +
-        '<div class="dados-viajante-mapa">' +
-          '<h4>' + escaparHTML(viajante.nome) + badgeNaoLidas + '</h4>' +
-          '<p>' + escaparHTML(viajante.cidade) + ', ' + escaparHTML(viajante.pais) + '</p>' +
-          '<div class="interesses-viajante-mapa">' + interesses + '</div>' +
-          '<span class="status-viajante-mapa ' + (viajante.online ? "online" : "offline") + '">' +
-            '<span class="indicador-presenca ' + (viajante.online ? "online" : "offline") + '"></span>' +
-            (viajante.online ? "Online" : "Offline") +
-          '</span>' +
-        '</div>' +
-        '<button type="button" class="botao-ver-viajante" data-centralizar-viajante="' + escaparHTML(viajante.id) + '">Ver no mapa</button>' +
-      '</article>'
-    );
-  }).join("");
+  function criarCartoesViajantes(viajantes) {
+    return viajantes.map(function (viajante) {
+      const interesses = viajante.interesses.map(function (interesse) {
+        return '<span class="tag-interesse-mapa">' + escaparHTML(interesse) + '</span>';
+      }).join("");
+      const badgeNaoLidas = criarBadgeNaoLidas(obterContagemNaoLidas(viajante.id), "badge-conversa");
+
+      return (
+        '<article class="cartao-viajante-mapa">' +
+          criarAvatarMarkup(viajante.avatar, viajante.nome, "avatar-viajante-mapa") +
+          '<div class="dados-viajante-mapa">' +
+            '<h4>' + escaparHTML(viajante.nome) + badgeNaoLidas + '</h4>' +
+            '<p>' + escaparHTML(viajante.cidade) + ', ' + escaparHTML(viajante.pais) + '</p>' +
+            '<div class="interesses-viajante-mapa">' + interesses + '</div>' +
+            '<span class="status-viajante-mapa ' + (viajante.online ? "online" : "offline") + '">' +
+              '<span class="indicador-presenca ' + (viajante.online ? "online" : "offline") + '"></span>' +
+              (viajante.online ? "Online" : "Offline") +
+            '</span>' +
+          '</div>' +
+          '<button type="button" class="botao-ver-viajante" data-centralizar-viajante="' + escaparHTML(viajante.id) + '">Ver no mapa</button>' +
+        '</article>'
+      );
+    }).join("");
+  }
+
+  const listaMapa = document.getElementById("lista-viajantes-mapa");
+  const listaConexoes = document.getElementById("lista-viajantes-conexoes");
+  if (visiveis.length && listaMapa) listaMapa.innerHTML = criarCartoesViajantes(visiveis);
+  if (listaConexoes) {
+    listaConexoes.innerHTML = viajantesMapa.length
+      ? criarCartoesViajantes(viajantesMapa)
+      : usarSupabase
+        ? '<p class="estado-lista-conversas">Quando alguém compartilhar a localização, aparecerá aqui.</p>'
+        : "";
+  }
 }
 
 function centralizarViajanteMapa(id) {
@@ -405,6 +504,9 @@ function centralizarViajanteMapa(id) {
   });
   if (!item || !mapaDestinosLeaflet) return;
 
+  if (obterTelaParaHash(window.location.hash) !== "explorar") {
+    navegarParaHash("explorar");
+  }
   mapaDestinosLeaflet.flyTo(item.viajante.coordenadas, Math.max(6, Math.min(mapaDestinosLeaflet.getZoom(), 12)), { duration: 1 });
   item.marcador.openPopup();
 }
@@ -2232,8 +2334,8 @@ function iniciarCompartilhamentoLocalizacao() {
   if (!usuario) return;
   if (!usuario.privacy.terms.accepted) {
     document.getElementById("status-localizacao").textContent = textoStatusLocalizacao(usuario);
+    navegarParaHash("perfil");
     document.getElementById("aceita-termos-perfil").focus();
-    document.getElementById("perfil").scrollIntoView({ behavior: "smooth" });
     return;
   }
 
@@ -2811,12 +2913,18 @@ async function renderizarMensagensSupabase(id) {
 }
 
 async function abrirConversa(nome, cidade, avatar, id) {
+  if (usarSupabase && (!usuarioSupabase || !supabaseClient)) {
+    navegarParaHash("login");
+    throw new Error("Entre para iniciar uma conversa.");
+  }
+  if (obterTelaParaHash(window.location.hash) !== "conversas") {
+    navegarParaHash("conversas");
+  }
   limparToastsDaConversa(id);
   const viajante = viajantesMapa.find(function (item) {
     return item.id === id || (item.nome === nome && item.cidade === cidade);
   });
   if (usarSupabase) {
-    if (!usuarioSupabase || !supabaseClient) throw new Error("Entre para iniciar uma conversa.");
     let contato = viajante || contatosConversasSupabase[id];
     if (!contato) {
       const { data, error } = await supabaseClient
@@ -2846,8 +2954,7 @@ async function abrirConversa(nome, cidade, avatar, id) {
       "Mensagens sincronizadas com o Supabase e visíveis aos participantes da conversa.";
     await renderizarMensagensSupabase(contato.id);
     renderizarListaConversas();
-    document.getElementById("chat").scrollIntoView({ behavior: "smooth", block: "start" });
-    document.getElementById("texto-mensagem").focus();
+    document.getElementById("texto-mensagem").focus({ preventScroll: true });
     return;
   }
 
@@ -2885,8 +2992,7 @@ async function abrirConversa(nome, cidade, avatar, id) {
     "Modo local: mensagens ficam neste navegador; respostas demonstrativas não são enviadas a pessoas reais.";
   renderizarListaConversas();
   renderizarMensagensConversa(conversaAtivaId);
-  document.getElementById("chat").scrollIntoView({ behavior: "smooth", block: "start" });
-  document.getElementById("texto-mensagem").focus();
+  document.getElementById("texto-mensagem").focus({ preventScroll: true });
 }
 
 async function enviarMensagemSupabase(texto) {

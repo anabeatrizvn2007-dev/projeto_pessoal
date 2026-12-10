@@ -34,7 +34,7 @@
 
         <nav aria-label="Menu principal">
             <a href="#inicio">Início</a>
-            <a href="#encontrar">Explorar</a>
+            <a href="#explorar">Explorar</a>
             <a href="#conexoes">Conexões</a>
             <a href="#conversas">Conversas <span id="badge-nav-nao-lidas" class="badge-nao-lidas" hidden></span></a>
             <a href="#destinos">Destinos</a>
@@ -50,7 +50,7 @@
     <main>
 
         <!-- Tela inicial -->
-        <section class="apresentacao hero-editorial" aria-labelledby="titulo-hero">
+        <section class="apresentacao hero-editorial" data-tela="inicio" aria-labelledby="titulo-hero">
             <img
                 class="hero-imagem"
                 src="https://images.unsplash.com/photo-1470770841072-f978cf4d019e?auto=format&fit=crop&w=2400&q=85"
@@ -71,15 +71,22 @@
                     a viver cada destino de um jeito mais próximo.
                 </p>
 
-                <a class="botao hero-botao" href="#encontrar">
+                <a class="botao hero-botao" href="#explorar">
                     Encontre sua próxima conexão
                 </a>
             </div>
             <p class="hero-legenda">Novos lugares. Outros olhares. Mais perto de você.</p>
         </section>
 
+        <nav class="atalhos-inicio" data-tela="inicio" aria-label="Acesso rápido">
+            <a class="botao" href="#explorar">Explorar o mapa</a>
+            <a class="botao" href="#conexoes">Conhecer viajantes</a>
+            <a class="botao" href="#destinos">Guias de destinos</a>
+            <a class="botao" href="#assistente">Perguntar ao assistente</a>
+        </nav>
+
         <!-- Conta conectada -->
-        <section class="secao" id="area-conta">
+        <section class="secao" id="area-conta" data-tela="conta" data-subtela="perfil" hidden>
             <p id="status-conta" aria-live="polite">
                 Verificando sua conta...
             </p>
@@ -121,7 +128,7 @@
         </section>
 
         <!-- Busca -->
-        <section class="secao" id="encontrar">
+        <section class="secao" id="encontrar" data-tela="explorar" hidden>
             <h2>Encontre pessoas no seu destino</h2>
 
             <p>
@@ -195,14 +202,14 @@
 
                 <!-- Resultados -->
 
-           <section class="secao" id="moradores">
+           <section class="secao" id="moradores" data-tela="explorar" hidden>
     <h2>Conheça quem está lá</h2>
     <div id="lista-moradores" aria-live="polite"></div>
 </section>
 
         <!-- Destinos -->
-        <section class="secao" id="destinos">
-            <h2>Explore destinos</h2>
+        <section class="secao" id="explorar" data-tela="explorar" hidden>
+            <h2>Mapa de viajantes</h2>
 
             <p>
                 Descubra cidades e conheça pessoas que vivem nos lugares
@@ -242,14 +249,14 @@
         </section>
 
         <!-- Creators -->
-            <section class="secao" id="creators">
-    <h2>LÁ Creators</h2>
-    <p>Histórias e dicas reais de quem já vive no seu próximo destino.</p>
+            <section class="secao" id="destinos" data-tela="destinos" hidden>
+    <h2>Guias e histórias de destinos</h2>
+    <p>Dicas reais de quem já vive nos lugares que você quer conhecer.</p>
     <div id="lista-creators"></div>
 </section>
 
         <!-- Assistente -->
-        <section class="secao" id="assistente">
+        <section class="secao" id="assistente" data-tela="assistente" hidden>
             <h2>Assistente IA</h2>
 
             <div class="ia-container">
@@ -279,7 +286,7 @@
         </section>
 
         <!-- Cadastro -->
-        <section class="secao" id="cadastro">
+        <section class="secao" id="cadastro" data-tela="conta" data-subtela="cadastro" hidden>
             <h2>Crie sua conta</h2>
 
             <form id="form-cadastro">
@@ -397,7 +404,7 @@
         </section>
 
         <!-- Login -->
-        <section class="secao" id="login">
+        <section class="secao" id="login" data-tela="conta" data-subtela="login" hidden>
             <h2>Entre na sua conta</h2>
 
             <form id="form-login">
@@ -436,7 +443,7 @@
         </section>
 
         <!-- Perfil -->
-        <section class="secao" id="perfil">
+        <section class="secao" id="perfil" data-tela="conta" data-subtela="perfil" hidden>
             <h2>Meu perfil</h2>
 
             <p>
@@ -642,7 +649,14 @@
         </section>
 
         <!-- Pedidos de conexão -->
-        <section class="secao" id="conexoes">
+        <section class="secao" id="rede-viajantes" data-tela="conexoes" hidden>
+            <h2>Viajantes e perfis ativos</h2>
+            <p>Conheça pessoas que estão compartilhando seus perfis e inicie uma conversa pelo mapa.</p>
+            <p id="status-rede-viajantes" class="status-mapa" role="status" aria-live="polite"></p>
+            <div id="lista-viajantes-conexoes" class="lista-viajantes-mapa" aria-live="polite"></div>
+        </section>
+
+        <section class="secao" id="conexoes" data-tela="conexoes" hidden>
             <h2>Minhas conexões</h2>
 
             <p>
@@ -660,7 +674,7 @@
         </section>
 
         <!-- Conversas e chat -->
-        <section class="secao central-conversas" id="conversas">
+        <section class="secao central-conversas" id="conversas" data-tela="conversas" hidden>
             <aside class="painel-lista-conversas" aria-label="Conversas com viajantes">
                 <div class="cabecalho-conversas">
                     <div>
@@ -713,7 +727,7 @@
         </section>
 
         <!-- Sobre -->
-        <section class="secao" id="sobre">
+        <section class="secao" id="sobre" data-tela="inicio">
             <h2>Sobre o LÁ</h2>
 
             <p>
@@ -731,7 +745,7 @@
             </p>
         </section>
 
-        <section class="inspiracao-editorial" aria-labelledby="titulo-inspiracao">
+        <section class="inspiracao-editorial" data-tela="inicio" aria-labelledby="titulo-inspiracao">
             <img
                 class="inspiracao-imagem"
                 src="https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?auto=format&fit=crop&w=2200&q=80"

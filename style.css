@@ -78,6 +78,9 @@ a {
 /* Cabeçalho */
 
 .cabecalho {
+    position: sticky;
+    top: 0;
+    z-index: 20;
     display: flex;
     align-items: center;
     justify-content: space-between;
@@ -121,6 +124,20 @@ a {
     margin: 0;
     font-size: 14px;
     color: var(--color-muted);
+}
+
+.atalhos-inicio {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 12px;
+    width: min(1120px, calc(100% - 40px));
+    margin: 0 auto;
+    padding: 28px 0;
+}
+
+.atalhos-inicio .botao {
+    min-height: 44px;
 }
 
 /* Menu */
@@ -1649,7 +1666,7 @@ textarea:focus {
 }
 
 .rodape {
-    padding: 54px clamp(24px, 7vw, 96px) 20px;
+    padding: 32px clamp(24px, 7vw, 96px) 16px;
     background-color: var(--color-forest-950);
     color: var(--color-white);
 }
@@ -1657,10 +1674,10 @@ textarea:focus {
 .rodape-conteudo {
     display: grid;
     grid-template-columns: minmax(200px, 1.4fr) repeat(2, minmax(160px, 1fr));
-    gap: 36px;
+    gap: 28px;
     max-width: 1180px;
     margin: 0 auto;
-    padding-bottom: 38px;
+    padding-bottom: 22px;
 }
 
 .rodape-logo {
@@ -1668,7 +1685,7 @@ textarea:focus {
     margin-bottom: 8px;
     color: var(--color-white);
     font-family: var(--font-display);
-    font-size: 3.25rem;
+    font-size: 2.75rem;
     font-weight: 700;
     line-height: 1;
 }
@@ -1716,7 +1733,7 @@ textarea:focus {
     gap: 20px;
     max-width: 1180px;
     margin: 0 auto;
-    padding-top: 18px;
+    padding-top: 12px;
     border-top: 1px solid rgba(255, 255, 255, 0.19);
 }
 
@@ -1739,6 +1756,18 @@ textarea:focus {
         top: -19px;
         left: -34px;
         width: 128px;
+    }
+
+    .atalhos-inicio {
+        width: calc(100% - 24px);
+        gap: 8px;
+        padding: 20px 0;
+    }
+
+    .atalhos-inicio .botao {
+        flex: 1 1 42%;
+        padding: 10px;
+        text-align: center;
     }
 
     .cabecalho nav {
@@ -2316,6 +2345,7 @@ textarea:focus {
     gap: 20px;
     width: min(1120px, calc(100% - 40px));
     max-width: none;
+    min-height: calc(100vh - 180px);
 }
 
 .painel-lista-conversas,
@@ -2457,6 +2487,10 @@ textarea:focus {
     .conteudo-conversa {
         min-height: 320px;
     }
+
+    .central-conversas {
+        min-height: 0;
+    }
 }
 
 .modal-termos::backdrop {
@@ -2506,4 +2540,8 @@ textarea:focus {
         justify-content: flex-start;
         width: 100%;
     }
+}
+
+main [data-tela][hidden] {
+    display: none;
 }
