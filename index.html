@@ -303,14 +303,19 @@
                 </div>
 
                 <div class="campo">
-                    <label for="avatar-cadastro">Escolha um avatar</label>
-                    <select id="avatar-cadastro" name="avatar">
-                        <option value="🌍">🌍 Viajante</option>
-                        <option value="✈️">✈️ Explorador</option>
-                        <option value="🧭">🧭 Aventureiro</option>
-                        <option value="🏕️">🏕️ Natureza</option>
-                        <option value="🏖️">🏖️ Praia</option>
-                    </select>
+                    <label for="foto-cadastro">Foto de perfil (opcional)</label>
+                    <div class="upload-avatar-linha">
+                        <div id="preview-avatar-cadastro" class="avatar-preview" aria-hidden="true">
+                            <span class="avatar-iniciais">?</span>
+                        </div>
+                        <div class="upload-avatar-campos">
+                            <input type="file" id="foto-cadastro" name="foto" accept="image/*">
+                            <small>JPG, PNG ou WebP, até 2 MB. Fotos na nuvem são públicas; no modo local, usamos iniciais.</small>
+                            <p id="status-foto-cadastro" class="status-foto-avatar" role="status" aria-live="polite">
+                                Sem foto; suas iniciais serão exibidas.
+                            </p>
+                        </div>
+                    </div>
                 </div>
 
                 <fieldset class="interesses">
@@ -461,14 +466,19 @@
                 </div>
 
                 <div class="campo">
-                    <label for="avatar-perfil">Escolha um avatar</label>
-                    <select id="avatar-perfil" name="avatar">
-                        <option value="🌍">🌍 Viajante</option>
-                        <option value="✈️">✈️ Explorador</option>
-                        <option value="🧭">🧭 Aventureiro</option>
-                        <option value="🏕️">🏕️ Natureza</option>
-                        <option value="🏖️">🏖️ Praia</option>
-                    </select>
+                    <label for="foto-perfil">Foto de perfil (opcional)</label>
+                    <div class="upload-avatar-linha">
+                        <div id="preview-avatar-perfil" class="avatar-preview" aria-hidden="true">
+                            <span class="avatar-iniciais">?</span>
+                        </div>
+                        <div class="upload-avatar-campos">
+                            <input type="file" id="foto-perfil" name="foto" accept="image/*">
+                            <small>JPG, PNG ou WebP, até 2 MB. Fotos enviadas ficam públicas no bucket de avatares.</small>
+                            <p id="status-foto-perfil" class="status-foto-avatar" role="status" aria-live="polite">
+                                Sem foto; suas iniciais serão exibidas.
+                            </p>
+                        </div>
+                    </div>
                 </div>
 
                 <div class="campo">
@@ -712,6 +722,10 @@
             <p>
                 Use o LÁ com respeito e compartilhe apenas informações que se sinta confortável em fornecer.
                 Com a chave pública do Supabase configurada, seu perfil é salvo na nuvem. Sem a chave, o site usa o armazenamento local deste navegador.
+            </p>
+            <p>
+                Fotos enviadas como avatar são armazenadas no bucket público do Supabase e podem ser visualizadas por qualquer pessoa.
+                Envie somente uma imagem que você queira tornar pública.
             </p>
             <h3>Localização é opcional</h3>
             <p>

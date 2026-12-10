@@ -1,5 +1,11 @@
 const configuracaoSupabase = window.LA_SUPABASE_CONFIG || {};
 const chaveAnonSupabase = String(configuracaoSupabase.anonKey || "").trim();
+const tamanhoMaximoFotoAvatar = 2 * 1024 * 1024;
+const extensoesFotoAvatar = {
+  "image/jpeg": "jpg",
+  "image/png": "png",
+  "image/webp": "webp"
+};
 const supabaseConfigurado = Boolean(
   chaveAnonSupabase &&
   chaveAnonSupabase !== "COLE_SUA_ANON_KEY_AQUI"
@@ -101,6 +107,7 @@ document.addEventListener("DOMContentLoaded", function () {
   renderizarConexoes();
   configurarModalTermos();
   configurarFormularios();
+  configurarUploadsAvatar();
   configurarChat();
   configurarAssistenteTurismo();
   inicializarSupabase().catch(function (erro) {
@@ -166,13 +173,14 @@ function renderizarMarcadoresMapa() {
 function criarIconeViajanteMapa(viajante, proprio) {
   const classe = proprio ? "marcador-viajante marcador-proprio" : "marcador-viajante";
   const avatar = proprio ? (viajante.profile.avatar || "🌍") : viajante.avatar;
+  const nome = proprio ? viajante.name : viajante.nome;
   const presenca = proprio
     ? '<span class="marcador-presenca marcador-presenca-proprio" aria-hidden="true"></span>'
     : '<span class="marcador-presenca ' + (viajante.online ? "online" : "offline") + '" aria-hidden="true"></span>';
 
   return L.divIcon({
     className: "icone-marcador-mapa",
-    html: '<span class="' + classe + '"><span class="marcador-avatar">' + escaparHTML(avatar) + '</span>' + presenca + '</span>',
+    html: '<span class="' + classe + '">' + criarAvatarMarkup(avatar, nome, "marcador-avatar") + presenca + '</span>',
     iconSize: [48, 48],
     iconAnchor: [24, 24],
     popupAnchor: [0, -22]
@@ -188,7 +196,7 @@ function criarPopupViajanteMapa(viajante) {
   return (
     '<article class="popup-viajante-mapa">' +
       '<div class="popup-viajante-cabecalho">' +
-        '<span class="popup-viajante-avatar" aria-hidden="true">' + escaparHTML(viajante.avatar) + '</span>' +
+        criarAvatarMarkup(viajante.avatar, viajante.nome, "popup-viajante-avatar") +
         '<div><h3>' + escaparHTML(viajante.nome) + '</h3>' +
           '<p>' + escaparHTML(viajante.cidade) + ', ' + escaparHTML(viajante.pais) + '</p></div>' +
       '</div>' +
@@ -210,7 +218,7 @@ function criarPopupUsuarioMapa(usuario) {
   return (
     '<article class="popup-viajante-mapa popup-usuario-mapa">' +
       '<div class="popup-viajante-cabecalho">' +
-        '<span class="popup-viajante-avatar" aria-hidden="true">' + escaparHTML(usuario.profile.avatar || "🌍") + '</span>' +
+        criarAvatarMarkup(usuario.profile.avatar, usuario.name, "popup-viajante-avatar") +
         '<div><h3>' + escaparHTML(usuario.name) + '</h3>' +
           '<p>' + (cidade || "Sua localização atual") + '</p></div>' +
       '</div>' +
@@ -321,7 +329,7 @@ function renderizarViajantesMapa() {
 
     return (
       '<article class="cartao-viajante-mapa">' +
-        '<span class="avatar-viajante-mapa" aria-hidden="true">' + escaparHTML(viajante.avatar) + '</span>' +
+        criarAvatarMarkup(viajante.avatar, viajante.nome, "avatar-viajante-mapa") +
         '<div class="dados-viajante-mapa">' +
           '<h4>' + escaparHTML(viajante.nome) + '</h4>' +
           '<p>' + escaparHTML(viajante.cidade) + ', ' + escaparHTML(viajante.pais) + '</p>' +
@@ -469,6 +477,202 @@ function escaparHTML(valor) {
       '"': "&quot;",
       "'": "&#39;"
     }[caractere];
+  });
+}
+
+function obterIniciaisAvatar(nome) {
+  const palavras = String(nome || "").trim().split(/\s+/).filter(Boolean);
+  if (!palavras.length) return "?";
+  const primeira = Array.from(palavras[0])[0] || "";
+  const ultima = palavras.length > 1
+    ? Array.from(palavras[palavras.length - 1])[0] || ""
+    : Array.from(palavras[0])[1] || primeira;
+  return (primeira + ultima).toLocaleUpperCase("pt-BR");
+}
+
+function obterUrlPublicaAvatar(avatar) {
+  if (typeof avatar !== "string" || !avatar.trim()) return "";
+  try {
+    const url = new URL(avatar);
+    const baseSupabase = new URL(configuracaoSupabase.url);
+    const caminhoPublico = "/storage/v1/object/public/avatars/";
+    if (
+      url.protocol !== "https:" ||
+      url.origin !== baseSupabase.origin ||
+      url.pathname.indexOf(caminhoPublico) === -1
+    ) return "";
+    return url.href;
+  } catch (erro) {
+    return "";
+  }
+}
+
+function criarAvatarMarkup(avatar, nome, classe) {
+  const url = obterUrlPublicaAvatar(avatar);
+  if (url) {
+    return '<img class="' + classe + ' avatar-foto" src="' + escaparHTML(url) + '" alt="" decoding="async" referrerpolicy="no-referrer">';
+  }
+  return '<span class="' + classe + ' avatar-iniciais" aria-hidden="true">' +
+    escaparHTML(obterIniciaisAvatar(nome)) +
+    '</span>';
+}
+
+function renderizarAvatarElemento(elemento, avatar, nome) {
+  if (!elemento) return;
+  elemento.innerHTML = criarAvatarMarkup(avatar, nome, "avatar-renderizado");
+}
+
+function validarFotoAvatar(arquivo) {
+  if (!arquivo) return "";
+  if (!Object.prototype.hasOwnProperty.call(extensoesFotoAvatar, arquivo.type)) {
+    return "Formato não aceito. Escolha uma imagem JPG, PNG ou WebP.";
+  }
+  if (arquivo.size > tamanhoMaximoFotoAvatar) {
+    return "A foto deve ter no máximo 2 MB.";
+  }
+  return "";
+}
+
+async function enviarFotoAvatar(arquivo, usuarioId) {
+  const erroValidacao = validarFotoAvatar(arquivo);
+  if (erroValidacao) throw new Error(erroValidacao);
+  if (!supabaseClient || !usuarioId) {
+    throw new Error("Entre na sua conta antes de enviar uma foto.");
+  }
+
+  const identificador = window.crypto && typeof window.crypto.randomUUID === "function"
+    ? window.crypto.randomUUID()
+    : Date.now() + "-" + Math.random().toString(36).slice(2);
+  const caminho = usuarioId + "/" + identificador + "." + extensoesFotoAvatar[arquivo.type];
+  const { error } = await supabaseClient.storage
+    .from("avatars")
+    .upload(caminho, arquivo, {
+      cacheControl: "3600",
+      contentType: arquivo.type,
+      upsert: false
+    });
+  if (error) throw error;
+
+  const resultado = supabaseClient.storage.from("avatars").getPublicUrl(caminho);
+  const publicUrl = resultado.data && resultado.data.publicUrl;
+  if (!publicUrl || !obterUrlPublicaAvatar(publicUrl)) {
+    try {
+      await removerFotoAvatar(caminho);
+    } catch (erroRemocao) {
+      throw new Error("O Supabase não retornou uma URL pública válida e a limpeza do arquivo falhou: " + erroRemocao.message);
+    }
+    throw new Error("O Supabase não retornou uma URL pública válida para a foto.");
+  }
+  return { caminho: caminho, url: publicUrl };
+}
+
+function obterCaminhoAvatarDoUsuario(avatar, usuarioId) {
+  const url = obterUrlPublicaAvatar(avatar);
+  if (!url) return "";
+  const marcador = "/storage/v1/object/public/avatars/";
+  const caminhoCodificado = new URL(url).pathname.split(marcador)[1];
+  if (!caminhoCodificado) return "";
+  let caminho;
+  try {
+    caminho = decodeURIComponent(caminhoCodificado);
+  } catch (erro) {
+    return "";
+  }
+  return caminho.indexOf(usuarioId + "/") === 0 ? caminho : "";
+}
+
+async function removerFotoAvatar(caminho) {
+  if (!supabaseClient || !caminho) return;
+  const { error } = await supabaseClient.storage.from("avatars").remove([caminho]);
+  if (error) throw error;
+}
+
+function atualizarPreviaAvatar(input, preview, nome, status) {
+  if (!preview) return;
+  const arquivo = input && input.files && input.files[0];
+  const objectUrlAnterior = preview.dataset.objectUrl;
+  preview.textContent = "";
+  if (preview.dataset.objectUrl) {
+    URL.revokeObjectURL(objectUrlAnterior);
+    delete preview.dataset.objectUrl;
+  }
+
+  if (arquivo) {
+    const imagem = document.createElement("img");
+    const objectUrl = URL.createObjectURL(arquivo);
+    preview.dataset.objectUrl = objectUrl;
+    imagem.className = "avatar-preview-imagem";
+    imagem.src = objectUrl;
+    imagem.alt = "";
+    preview.appendChild(imagem);
+    return;
+  }
+
+  const avatar = preview.dataset.avatarUrl || "";
+  const url = obterUrlPublicaAvatar(avatar);
+  if (url) {
+    const imagem = document.createElement("img");
+    imagem.className = "avatar-preview-imagem";
+    imagem.src = url;
+    imagem.alt = "";
+    imagem.referrerPolicy = "no-referrer";
+    preview.appendChild(imagem);
+    if (status) status.textContent = "Foto atual. Selecione outra para substituí-la.";
+    return;
+  }
+
+  const iniciais = document.createElement("span");
+  iniciais.className = "avatar-iniciais";
+  iniciais.textContent = obterIniciaisAvatar(nome);
+  preview.appendChild(iniciais);
+  if (status) status.textContent = "Sem foto; suas iniciais serão exibidas.";
+}
+
+function configurarUploadsAvatar() {
+  [
+    { inputId: "foto-cadastro", previewId: "preview-avatar-cadastro", nomeId: "nome-cadastro", statusId: "status-foto-cadastro" },
+    { inputId: "foto-perfil", previewId: "preview-avatar-perfil", nomeId: "nome-perfil", statusId: "status-foto-perfil" }
+  ].forEach(function (campos) {
+    const input = document.getElementById(campos.inputId);
+    const preview = document.getElementById(campos.previewId);
+    const nome = document.getElementById(campos.nomeId);
+    const status = document.getElementById(campos.statusId);
+    if (!input || !preview || !nome) return;
+
+    input.addEventListener("change", function () {
+      const erro = validarFotoAvatar(input.files && input.files[0]);
+      if (erro) {
+        input.value = "";
+        atualizarPreviaAvatar(input, preview, nome.value);
+        if (status) status.textContent = erro;
+        return;
+      }
+      atualizarPreviaAvatar(input, preview, nome.value);
+      if (status) {
+        status.textContent = usarSupabase
+          ? "Foto pronta. Será enviada ao salvar com uma sessão autenticada."
+          : "Prévia ativa. No modo local, a foto não será enviada nem armazenada.";
+      }
+    });
+
+    nome.addEventListener("input", function () {
+      if (!input.files || !input.files.length) {
+        atualizarPreviaAvatar(input, preview, nome.value, status);
+      }
+    });
+
+    const form = input.closest("form");
+    if (form) {
+      form.addEventListener("reset", function () {
+        window.setTimeout(function () {
+          preview.dataset.avatarUrl = "";
+          atualizarPreviaAvatar(input, preview, nome.value);
+          if (status) status.textContent = "Sem foto; suas iniciais serão exibidas.";
+        }, 0);
+      });
+    }
+
+    atualizarPreviaAvatar(input, preview, nome.value, status);
   });
 }
 
@@ -644,7 +848,7 @@ function criarPerfilLegadoDoFormulario(form, prefixo, nome) {
       country: document.getElementById(prefixo === "interesse-cadastro" ? "pais-cadastro" : "pais-atual").value.trim(),
       city: document.getElementById(prefixo === "interesse-cadastro" ? "cidade-cadastro" : "cidade-atual").value.trim()
     },
-    avatar: document.getElementById(prefixo === "interesse-cadastro" ? "avatar-cadastro" : "avatar-perfil").value,
+    avatar: obterIniciaisAvatar(nome),
     travelInterests: interesses
   };
 }
@@ -690,7 +894,7 @@ function mostrarErroChat(erro) {
   if (aviso) aviso.textContent = "Não foi possível carregar ou enviar a mensagem: " + erro.message;
 }
 
-async function cadastrarUsuarioSupabase(email, senha, perfil, formCadastro, botaoCadastrar, mensagem) {
+async function cadastrarUsuarioSupabase(email, senha, perfil, arquivoFoto, formCadastro, botaoCadastrar, mensagem) {
   if (!supabaseClient) {
     if (mensagem) mensagem.textContent = erroConfiguracaoSupabase || "O Supabase não está disponível.";
     return;
@@ -727,8 +931,9 @@ async function cadastrarUsuarioSupabase(email, senha, perfil, formCadastro, bota
     if (data.session) {
       formCadastro.reset();
       botaoCadastrar.disabled = true;
+      let erroFoto = "";
       try {
-        await salvarPerfilInicialSupabase(data.session.user, perfil, aceiteEm);
+        erroFoto = await salvarPerfilInicialSupabase(data.session.user, perfil, aceiteEm, arquivoFoto);
         await aplicarSessaoSupabase(data.session);
       } catch (erro) {
         if (mensagem) {
@@ -737,12 +942,18 @@ async function cadastrarUsuarioSupabase(email, senha, perfil, formCadastro, bota
         definirStatusSupabase("Verifique se schema.sql foi executado e se as tabelas estão acessíveis.", true);
         return;
       }
-      if (mensagem) mensagem.textContent = "Conta criada e conectada com sucesso.";
+      if (mensagem) {
+        mensagem.textContent = erroFoto
+          ? "Conta criada, mas a foto não foi enviada: " + erroFoto + " Seu perfil está com iniciais."
+          : "Conta criada e conectada com sucesso.";
+      }
     } else {
       formCadastro.reset();
       botaoCadastrar.disabled = true;
       if (mensagem) {
-        mensagem.textContent = "Conta criada. Confirme seu e-mail para entrar; o trigger do schema cria o perfil no Supabase.";
+        mensagem.textContent = arquivoFoto
+          ? "Conta criada. Confirme seu e-mail e entre para enviar a foto pelo perfil; por enquanto, as iniciais serão exibidas."
+          : "Conta criada. Confirme seu e-mail para entrar; o trigger do schema cria o perfil no Supabase.";
       }
       definirStatusSupabase("Modo nuvem: conta criada. Confirme o e-mail para entrar e sincronizar.");
     }
@@ -752,11 +963,23 @@ async function cadastrarUsuarioSupabase(email, senha, perfil, formCadastro, bota
   }
 }
 
-async function salvarPerfilInicialSupabase(usuarioAuth, perfil, aceiteEm) {
+async function salvarPerfilInicialSupabase(usuarioAuth, perfil, aceiteEm, arquivoFoto) {
   if (!supabaseClient || !usuarioAuth || !usuarioAuth.id) {
     throw new Error("A sessão necessária para salvar o perfil não está disponível.");
   }
   const metadadosPais = obterMetadadosPais(perfil.currentLocation.country);
+  let fotoEnviada = null;
+  let erroFoto = "";
+  if (arquivoFoto) {
+    try {
+      fotoEnviada = await enviarFotoAvatar(arquivoFoto, usuarioAuth.id);
+      perfil.avatar = fotoEnviada.url;
+    } catch (erro) {
+      erroFoto = erro.message;
+      perfil.avatar = obterIniciaisAvatar(perfil.nome);
+    }
+  }
+
   const { error } = await supabaseClient
     .from("profiles")
     .upsert({
@@ -765,7 +988,7 @@ async function salvarPerfilInicialSupabase(usuarioAuth, perfil, aceiteEm) {
       bio: perfil.bio,
       pais: perfil.currentLocation.country,
       cidade: perfil.currentLocation.city,
-      avatar: perfil.avatar || "🌍",
+      avatar: perfil.avatar || obterIniciaisAvatar(perfil.nome),
       pais_code: metadadosPais.pais_code,
       regiao: metadadosPais.regiao,
       interesses: perfil.travelInterests,
@@ -780,7 +1003,17 @@ async function salvarPerfilInicialSupabase(usuarioAuth, perfil, aceiteEm) {
     }, { onConflict: "id" })
     .select("id")
     .single();
-  if (error) throw error;
+  if (error) {
+    if (fotoEnviada) {
+      try {
+        await removerFotoAvatar(fotoEnviada.caminho);
+      } catch (erroRemocao) {
+        throw new Error(error.message + " A limpeza do arquivo enviado também falhou: " + erroRemocao.message);
+      }
+    }
+    throw error;
+  }
+  return erroFoto;
 }
 
 async function entrarComSupabase(email, senha, mensagem) {
@@ -809,9 +1042,14 @@ async function entrarComSupabase(email, senha, mensagem) {
   }
 }
 
-async function salvarPerfilNoSupabase(usuario) {
+async function salvarPerfilNoSupabase(usuario, arquivoFoto, avatarAnterior) {
   if (!supabaseClient || !usuarioSupabase) {
     throw new Error("Entre na sua conta Supabase antes de salvar o perfil.");
+  }
+  let fotoEnviada = null;
+  if (arquivoFoto) {
+    fotoEnviada = await enviarFotoAvatar(arquivoFoto, usuario.id);
+    usuario.profile.avatar = fotoEnviada.url;
   }
   const metadadosPais = obterMetadadosPais(usuario.profile.currentLocation.country);
   const compartilhamento = usuario.privacy.locationSharing;
@@ -824,7 +1062,7 @@ async function salvarPerfilNoSupabase(usuario) {
     bio: usuario.profile.bio,
     pais: usuario.profile.currentLocation.country,
     cidade: usuario.profile.currentLocation.city,
-    avatar: usuario.profile.avatar || "🌍",
+    avatar: usuario.profile.avatar || obterIniciaisAvatar(usuario.name),
     pais_code: metadadosPais.pais_code,
     regiao: metadadosPais.regiao,
     interesses: usuario.profile.travelInterests,
@@ -843,12 +1081,32 @@ async function salvarPerfilNoSupabase(usuario) {
     .eq("id", usuario.id)
     .select("*")
     .single();
-  if (error) throw error;
+  if (error) {
+    if (fotoEnviada) {
+      try {
+        await removerFotoAvatar(fotoEnviada.caminho);
+      } catch (erroRemocao) {
+        throw new Error(error.message + " A limpeza do arquivo enviado também falhou: " + erroRemocao.message);
+      }
+    }
+    throw error;
+  }
 
   const authUser = { id: usuario.id, email: usuario.email, user_metadata: { nome: usuario.name } };
   const salvo = converterPerfilSupabaseParaUsuario(data, authUser);
   usuarioSupabase = salvo;
-  return salvo;
+  let aviso = "";
+  if (fotoEnviada) {
+    const caminhoAnterior = obterCaminhoAvatarDoUsuario(avatarAnterior, usuario.id);
+    if (caminhoAnterior && caminhoAnterior !== fotoEnviada.caminho) {
+      try {
+        await removerFotoAvatar(caminhoAnterior);
+      } catch (erroRemocao) {
+        aviso = "Perfil salvo, mas a foto anterior não pôde ser removida: " + erroRemocao.message;
+      }
+    }
+  }
+  return { usuario: salvo, aviso: aviso };
 }
 
 function configurarFormularios() {
@@ -898,8 +1156,15 @@ function configurarFormularios() {
       const email = document.getElementById("email-cadastro").value.trim().toLowerCase();
       const senha = document.getElementById("senha-cadastro").value;
       const perfil = criarPerfilLegadoDoFormulario(formCadastro, "interesse-cadastro", nome);
+      const campoFotoCadastro = document.getElementById("foto-cadastro");
+      const arquivoFoto = campoFotoCadastro && campoFotoCadastro.files[0];
+      const erroFoto = validarFotoAvatar(arquivoFoto);
+      if (erroFoto) {
+        document.getElementById("status-foto-cadastro").textContent = erroFoto;
+        return;
+      }
       if (usarSupabase) {
-        await cadastrarUsuarioSupabase(email, senha, perfil, formCadastro, botaoCadastrar, mensagemCadastro);
+        await cadastrarUsuarioSupabase(email, senha, perfil, arquivoFoto, formCadastro, botaoCadastrar, mensagemCadastro);
         return;
       }
 
@@ -929,7 +1194,11 @@ function configurarFormularios() {
       localStorage.setItem("la_contas", JSON.stringify(contas));
       persistirUsuario(usuario);
 
-      if (mensagemCadastro) mensagemCadastro.textContent = "Conta criada com sucesso! Bem-vindo(a), " + nome + ".";
+      if (mensagemCadastro) {
+        mensagemCadastro.textContent = arquivoFoto
+          ? "Conta criada com sucesso! Bem-vindo(a), " + nome + ". A foto não foi armazenada no modo local; o perfil usa suas iniciais."
+          : "Conta criada com sucesso! Bem-vindo(a), " + nome + ".";
+      }
       atualizarStatusConta();
       carregarPerfilSalvo();
       renderizarConexoes();
@@ -992,22 +1261,35 @@ function configurarFormularios() {
       perfil.goal = document.getElementById("objetivo-perfil").value;
       perfil.languages = document.getElementById("idiomas-perfil").value.trim();
       perfil.role = document.getElementById("tipo-perfil").value;
+      const campoFotoPerfil = document.getElementById("foto-perfil");
+      const arquivoFoto = campoFotoPerfil && campoFotoPerfil.files[0];
+      const erroFoto = validarFotoAvatar(arquivoFoto);
+      if (erroFoto) {
+        document.getElementById("status-foto-perfil").textContent = erroFoto;
+        return;
+      }
 
       const usuario = obterUsuarioAtivo();
+      let avisoSalvamento = "";
       if (usarSupabase && !usuario) {
         const mensagem = document.getElementById("mensagem-perfil");
         if (mensagem) mensagem.textContent = "Entre na sua conta para salvar alterações no perfil.";
         return;
       }
       if (usuario) {
+        const avatarAnterior = usuario.profile.avatar;
+        perfil.avatar = usarSupabase && !arquivoFoto
+          ? (avatarAnterior || obterIniciaisAvatar(nome))
+          : obterIniciaisAvatar(nome);
         usuario.name = nome;
         usuario.profile = perfil;
         usuario.privacy.terms.accepted = true;
         usuario.privacy.terms.acceptedAt = usuario.privacy.terms.acceptedAt || new Date().toISOString();
         if (usarSupabase) {
           try {
-            const salvo = await salvarPerfilNoSupabase(usuario);
-            persistirUsuario(salvo);
+            const resultado = await salvarPerfilNoSupabase(usuario, arquivoFoto, avatarAnterior);
+            persistirUsuario(resultado.usuario);
+            avisoSalvamento = resultado.aviso;
           } catch (erro) {
             const mensagem = document.getElementById("mensagem-perfil");
             if (mensagem) mensagem.textContent = "Não foi possível salvar o perfil: " + erro.message;
@@ -1019,6 +1301,7 @@ function configurarFormularios() {
         }
         atualizarStatusConta();
       } else {
+        perfil.avatar = obterIniciaisAvatar(nome);
         localStorage.setItem("la_perfil", JSON.stringify({
           nome: nome,
           bio: perfil.bio,
@@ -1051,8 +1334,13 @@ function configurarFormularios() {
         renderizarMoradores();
       }
 
+      carregarPerfilSalvo();
       const mensagem = document.getElementById("mensagem-perfil");
-      if (mensagem) mensagem.textContent = "Perfil salvo com sucesso.";
+      if (mensagem) {
+        mensagem.textContent = avisoSalvamento || (!usarSupabase && arquivoFoto
+          ? "Perfil salvo localmente. A foto não foi armazenada; o perfil usa suas iniciais."
+          : "Perfil salvo com sucesso.");
+      }
     });
   }
 
@@ -1119,7 +1407,13 @@ function carregarPerfilSalvo() {
   document.getElementById("bio-perfil").value = perfil.bio || "";
   document.getElementById("pais-atual").value = perfil.currentLocation.country || "";
   document.getElementById("cidade-atual").value = perfil.currentLocation.city || "";
-  document.getElementById("avatar-perfil").value = perfil.avatar || "🌍";
+  const campoFotoPerfil = document.getElementById("foto-perfil");
+  if (campoFotoPerfil) campoFotoPerfil.value = "";
+  const previewAvatarPerfil = document.getElementById("preview-avatar-perfil");
+  if (previewAvatarPerfil) {
+    previewAvatarPerfil.dataset.avatarUrl = perfil.avatar || "";
+    atualizarPreviaAvatar(campoFotoPerfil, previewAvatarPerfil, nome, document.getElementById("status-foto-perfil"));
+  }
   document.getElementById("destino-perfil").value = perfil.destination || "";
   document.getElementById("objetivo-perfil").value = perfil.goal || "";
   document.getElementById("idiomas-perfil").value = perfil.languages || "";
@@ -1189,7 +1483,11 @@ function atualizarStatusConta() {
   statusEl.textContent = usarSupabase ? "Perfil conectado ao Supabase" : "Perfil ativo";
   cartaoPerfil.hidden = false;
   botaoSair.hidden = false;
-  document.getElementById("avatar-perfil-ativo").textContent = usuario.profile.avatar || "🌍";
+  renderizarAvatarElemento(
+    document.getElementById("avatar-perfil-ativo"),
+    usuario.profile.avatar,
+    usuario.name
+  );
   document.getElementById("nome-perfil-ativo").textContent = usuario.name;
   document.getElementById("email-perfil-ativo").textContent = usuario.email;
   document.getElementById("bio-perfil-ativo").textContent = usuario.profile.bio;
@@ -1758,7 +2056,7 @@ function renderizarListaConversas() {
       '<button type="button" class="linha-conversa' + (ativo ? " ativo" : "") + '"' +
         ' data-id-conversa="' + escaparHTML(item.id) + '"' +
         ' aria-current="' + (ativo ? "true" : "false") + '">' +
-        '<span class="avatar-conversa" aria-hidden="true">' + escaparHTML(conversa.avatar || "🌍") + '</span>' +
+        criarAvatarMarkup(conversa.avatar, conversa.nome, "avatar-conversa") +
         '<span class="resumo-conversa">' +
           '<strong>' + escaparHTML(conversa.nome) + '</strong>' +
           '<span>' + escaparHTML(resumo) + '</span>' +
@@ -1798,7 +2096,7 @@ function renderizarListaConversasSupabase() {
       '<button type="button" class="linha-conversa' + (ativo ? " ativo" : "") + '"' +
         ' data-id-conversa="' + escaparHTML(conversa.id) + '"' +
         ' aria-current="' + (ativo ? "true" : "false") + '">' +
-        '<span class="avatar-conversa" aria-hidden="true">' + escaparHTML(conversa.avatar) + '</span>' +
+        criarAvatarMarkup(conversa.avatar, conversa.nome, "avatar-conversa") +
         '<span class="resumo-conversa">' +
           '<strong>' + escaparHTML(conversa.nome) + '</strong>' +
           '<span>' + escaparHTML(resumo) + '</span>' +
@@ -1910,7 +2208,11 @@ async function abrirConversa(nome, cidade, avatar, id) {
     document.getElementById("estado-chat-vazio").hidden = true;
     document.getElementById("chat").hidden = false;
     document.getElementById("titulo-chat").textContent = "Conversando com " + contato.nome;
-    document.getElementById("avatar-chat").textContent = contato.avatar || avatar || "🌍";
+    renderizarAvatarElemento(
+      document.getElementById("avatar-chat"),
+      contato.avatar || avatar,
+      contato.nome
+    );
     document.getElementById("aviso-chat").textContent =
       "Mensagens sincronizadas com o Supabase e visíveis aos participantes da conversa.";
     await renderizarMensagensSupabase(contato.id);
@@ -1948,7 +2250,7 @@ async function abrirConversa(nome, cidade, avatar, id) {
   document.getElementById("estado-chat-vazio").hidden = true;
   document.getElementById("chat").hidden = false;
   document.getElementById("titulo-chat").textContent = "Conversando com " + viajante.nome;
-  document.getElementById("avatar-chat").textContent = conversa.avatar;
+  renderizarAvatarElemento(document.getElementById("avatar-chat"), conversa.avatar, conversa.nome);
   document.getElementById("aviso-chat").textContent =
     "Mensagens salvas neste navegador; não são entregues ao viajante sem um serviço de chat online.";
   renderizarListaConversas();

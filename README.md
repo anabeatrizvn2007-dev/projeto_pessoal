@@ -47,9 +47,10 @@ O projeto utiliza tecnologias de desenvolvimento web e programação:
 ## ☁️ Configurar o Supabase
 
 1. Abra o SQL Editor do seu projeto Supabase e execute [`schema.sql`](./schema.sql).
-2. Em [`supabase-config.js`](./supabase-config.js), preencha `anonKey` com a chave pública `sb_publishable_...` (ou com a chave `anon` legada). Nunca use ou publique a chave secreta `sb_secret_...` ou `service_role`.
-3. Habilite o provedor de e-mail e senha em **Authentication → Providers → Email**. Se a confirmação de e-mail estiver habilitada, confirme o endereço antes de entrar.
-4. Sirva o site por HTTP em `localhost` ou HTTPS; não abra `index.html` diretamente como `file://`.
+2. Execute [`storage-policies.sql`](./storage-policies.sql) para criar o bucket público `avatars` e as políticas de leitura e upload.
+3. Em [`supabase-config.js`](./supabase-config.js), preencha `anonKey` com a chave pública `sb_publishable_...` (ou com a chave `anon` legada). Nunca use ou publique a chave secreta `sb_secret_...` ou `service_role`.
+4. Habilite o provedor de e-mail e senha em **Authentication → Providers → Email**. Se a confirmação de e-mail estiver habilitada, confirme o endereço antes de entrar; envie a foto depois de entrar.
+5. Sirva o site por HTTP em `localhost` ou HTTPS; não abra `index.html` diretamente como `file://`.
 
 Sem uma chave pública preenchida, o site mostra o modo local de demonstração e seus viajantes de exemplo. Com a chave preenchida, a interface identifica o modo nuvem e mostra falhas de configuração ou autenticação; não troca silenciosamente para o modo local.
 

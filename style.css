@@ -240,6 +240,94 @@ textarea:focus-visible {
     font-weight: 600;
 }
 
+.upload-avatar-linha {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    min-width: 0;
+}
+
+.upload-avatar-campos {
+    display: grid;
+    flex: 1;
+    gap: 6px;
+    min-width: 0;
+}
+
+.upload-avatar-campos input[type="file"] {
+    width: 100%;
+    min-height: 44px;
+    padding: 6px;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-control);
+    background-color: var(--color-surface);
+    color: var(--color-ink);
+    font: inherit;
+    font-size: 0.85rem;
+}
+
+.upload-avatar-campos input[type="file"]::file-selector-button {
+    min-height: 32px;
+    margin-right: 10px;
+    padding: 5px 10px;
+    border: 0;
+    border-radius: 8px;
+    background-color: var(--color-forest-100);
+    color: var(--color-forest-950);
+    font: inherit;
+    cursor: pointer;
+}
+
+.upload-avatar-campos small,
+.status-foto-avatar {
+    margin: 0;
+    color: var(--color-muted);
+    font-size: 0.76rem;
+    line-height: 1.4;
+}
+
+.avatar-preview {
+    display: grid;
+    flex: 0 0 76px;
+    width: 76px;
+    height: 76px;
+    overflow: hidden;
+    place-items: center;
+    border: 3px solid var(--color-white);
+    border-radius: 50%;
+    background-color: var(--color-forest-100);
+    box-shadow: var(--shadow-card);
+}
+
+.avatar-preview-imagem {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+.avatar-foto {
+    display: block;
+    border-radius: 50%;
+    object-fit: cover;
+}
+
+.avatar-iniciais {
+    display: grid;
+    place-items: center;
+    overflow: hidden;
+    border-radius: 50%;
+    font-weight: 700;
+    line-height: 1;
+    text-transform: uppercase;
+}
+
+.avatar-preview .avatar-iniciais {
+    width: 100%;
+    height: 100%;
+    color: var(--color-forest-950);
+    font-size: 1.25rem;
+}
+
 input[type="text"],
 input[type="email"],
 input[type="password"],
@@ -541,6 +629,18 @@ textarea:focus {
     font-size: 1.45rem;
 }
 
+.avatar-viajante-mapa.avatar-foto,
+.popup-viajante-avatar.avatar-foto {
+    object-fit: cover;
+}
+
+.avatar-viajante-mapa.avatar-iniciais,
+.popup-viajante-avatar.avatar-iniciais {
+    color: var(--color-forest-950);
+    font-size: 0.95rem;
+    font-weight: 700;
+}
+
 .dados-viajante-mapa {
     flex: 1;
     min-width: 0;
@@ -638,6 +738,26 @@ textarea:focus {
     font-size: 1.25rem;
 }
 
+.marcador-avatar {
+    position: absolute;
+    inset: 0;
+    z-index: 0;
+    width: 100%;
+    height: 100%;
+    border-radius: 50%;
+}
+
+.marcador-avatar.avatar-foto {
+    object-fit: cover;
+}
+
+.marcador-avatar.avatar-iniciais {
+    background-color: var(--color-forest-100);
+    color: var(--color-forest-950);
+    font-size: 0.82rem;
+    font-weight: 700;
+}
+
 .marcador-proprio {
     background-color: var(--color-accent);
     outline: 3px solid var(--color-accent-soft);
@@ -651,6 +771,7 @@ textarea:focus {
     height: 12px;
     border: 2px solid var(--color-white);
     border-radius: 50%;
+    z-index: 1;
 }
 
 .marcador-presenca.online,
@@ -853,6 +974,23 @@ textarea:focus {
     color: var(--color-forest-950);
     font-size: 17px;
     font-weight: bold;
+}
+
+.avatar-conversa.avatar-foto {
+    object-fit: cover;
+}
+
+.avatar-conversa.avatar-iniciais,
+.avatar-renderizado.avatar-iniciais {
+    color: var(--color-forest-950);
+    font-size: 0.95rem;
+    font-weight: 700;
+}
+
+.avatar-renderizado {
+    width: 100%;
+    height: 100%;
+    border-radius: inherit;
 }
 
 .linha-conversa:nth-child(3n + 2) .avatar-conversa {
@@ -1134,6 +1272,16 @@ textarea:focus {
         padding: 14px;
     }
 
+    .upload-avatar-linha {
+        align-items: flex-start;
+    }
+
+    .avatar-preview {
+        flex-basis: 64px;
+        width: 64px;
+        height: 64px;
+    }
+
     #chat {
         padding: 0;
     }
@@ -1388,6 +1536,15 @@ textarea:focus {
     border-radius: 50%;
     background-color: var(--color-accent-soft);
     font-size: 32px;
+}
+
+.avatar-perfil .avatar-renderizado.avatar-foto {
+    object-fit: cover;
+}
+
+.avatar-perfil .avatar-renderizado.avatar-iniciais {
+    background-color: var(--color-accent-soft);
+    color: var(--color-accent);
 }
 
 .texto-secundario,
