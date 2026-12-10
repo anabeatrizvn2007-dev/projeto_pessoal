@@ -972,6 +972,187 @@ textarea:focus {
     background-color: var(--color-sand-050);
 }
 
+.perfil-ativo {
+    display: grid;
+    gap: 12px;
+    margin: 20px 0;
+    padding: clamp(18px, 3vw, 28px);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-card);
+    background-color: var(--color-forest-050);
+}
+
+.perfil-ativo[hidden] {
+    display: none;
+}
+
+.perfil-ativo-cabecalho {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+}
+
+.perfil-ativo-cabecalho h2 {
+    margin: 0 0 4px;
+    padding: 0;
+    border: 0;
+    font-size: 1.6rem;
+}
+
+.avatar-perfil {
+    display: grid;
+    flex: 0 0 64px;
+    width: 64px;
+    height: 64px;
+    place-items: center;
+    border-radius: 50%;
+    background-color: var(--color-accent-soft);
+    font-size: 32px;
+}
+
+.texto-secundario,
+#bio-perfil-ativo {
+    margin: 0;
+    color: var(--color-muted);
+}
+
+.compartilhamento-localizacao {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    margin-top: 8px;
+    padding: 16px;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-control);
+    background-color: var(--color-surface);
+}
+
+.compartilhamento-localizacao h3 {
+    margin: 0 0 4px;
+    color: var(--color-forest-950);
+    font-family: var(--font-body);
+    font-size: 1rem;
+}
+
+.compartilhamento-localizacao p,
+.nota-privacidade {
+    margin: 0;
+    color: var(--color-muted);
+    font-size: 0.875rem;
+}
+
+.compartilhamento-localizacao button {
+    flex: 0 0 auto;
+}
+
+.consentimento-termos {
+    display: grid;
+    gap: 10px;
+    min-width: 0;
+    margin: 0;
+    padding: 16px;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-control);
+    background-color: var(--color-forest-050);
+}
+
+.consentimento-termos legend {
+    padding: 0 6px;
+    color: var(--color-forest-950);
+    font-weight: 600;
+}
+
+.checkbox-termos {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    line-height: 1.5;
+}
+
+.checkbox-termos input {
+    flex: 0 0 18px;
+    width: 18px;
+    height: 18px;
+    min-height: 0;
+    margin: 3px 0 0;
+    accent-color: var(--color-forest-800);
+}
+
+.link-termos {
+    justify-self: start;
+    min-height: 44px;
+    padding: 8px 0;
+    border-radius: 0;
+    background-color: transparent;
+    color: var(--color-accent);
+    box-shadow: none;
+    text-align: left;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+}
+
+.link-termos:hover {
+    background-color: transparent;
+    color: var(--color-forest-800);
+    box-shadow: none;
+    transform: none;
+}
+
+#botao-cadastrar:disabled {
+    cursor: not-allowed;
+    opacity: 0.5;
+    transform: none;
+}
+
+.modal-termos {
+    width: min(700px, calc(100% - 32px));
+    max-height: calc(100dvh - 32px);
+    padding: 0;
+    overflow: auto;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-panel);
+    background-color: var(--color-surface);
+    color: var(--color-ink);
+    box-shadow: var(--shadow-card-hover);
+}
+
+.modal-termos::backdrop {
+    background-color: rgba(18, 38, 31, 0.58);
+    backdrop-filter: blur(3px);
+}
+
+.modal-termos-conteudo {
+    padding: clamp(24px, 5vw, 40px);
+}
+
+.modal-termos-conteudo h2 {
+    margin-bottom: 20px;
+    padding: 0;
+    border: 0;
+}
+
+.modal-termos-conteudo h3 {
+    margin-bottom: 8px;
+    color: var(--color-forest-950);
+    font-size: 1.2rem;
+}
+
+.modal-termos-conteudo button {
+    margin-top: 8px;
+}
+
+@media (max-width: 600px) {
+    .compartilhamento-localizacao {
+        align-items: stretch;
+        flex-direction: column;
+    }
+
+    .compartilhamento-localizacao button {
+        width: 100%;
+    }
+}
+
 @media (max-width: 1100px) {
     .cabecalho {
         align-items: flex-start;

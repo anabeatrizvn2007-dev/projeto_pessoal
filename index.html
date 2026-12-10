@@ -48,6 +48,36 @@
                 Verificando sua conta...
             </p>
 
+            <article id="perfil-ativo" class="perfil-ativo" hidden>
+                <div class="perfil-ativo-cabecalho">
+                    <span id="avatar-perfil-ativo" class="avatar-perfil" aria-hidden="true">🌍</span>
+                    <div>
+                        <h2 id="nome-perfil-ativo"></h2>
+                        <p id="email-perfil-ativo" class="texto-secundario"></p>
+                    </div>
+                </div>
+
+                <p id="bio-perfil-ativo"></p>
+                <p id="localizacao-perfil-ativo" class="texto-secundario"></p>
+                <p id="interesses-perfil-ativo" class="texto-secundario"></p>
+
+                <div class="compartilhamento-localizacao">
+                    <div>
+                        <h3>Localização em tempo real</h3>
+                        <p id="status-localizacao" role="status" aria-live="polite">
+                            Compartilhamento desativado.
+                        </p>
+                    </div>
+                    <button type="button" id="botao-localizacao">
+                        Compartilhar minha localização em tempo real
+                    </button>
+                </div>
+
+                <p class="nota-privacidade">
+                    A localização exata fica salva apenas neste navegador e não é exibida no perfil público.
+                </p>
+            </article>
+
             <button type="button" id="botao-sair" hidden>
                 Sair da conta
             </button>
@@ -210,6 +240,49 @@
                 </div>
 
                 <div class="campo">
+                    <label for="bio-cadastro">Bio e interesses de viagem</label>
+                    <textarea
+                        id="bio-cadastro"
+                        name="bio"
+                        rows="3"
+                        maxlength="280"
+                        placeholder="Conte um pouco sobre você e os lugares que gosta de conhecer."
+                    ></textarea>
+                </div>
+
+                <div class="campo">
+                    <label for="pais-cadastro">País atual</label>
+                    <input type="text" id="pais-cadastro" name="pais" autocomplete="country-name" required>
+                </div>
+
+                <div class="campo">
+                    <label for="cidade-cadastro">Cidade atual</label>
+                    <input type="text" id="cidade-cadastro" name="cidade" autocomplete="address-level2" required>
+                </div>
+
+                <div class="campo">
+                    <label for="avatar-cadastro">Escolha um avatar</label>
+                    <select id="avatar-cadastro" name="avatar">
+                        <option value="🌍">🌍 Viajante</option>
+                        <option value="✈️">✈️ Explorador</option>
+                        <option value="🧭">🧭 Aventureiro</option>
+                        <option value="🏕️">🏕️ Natureza</option>
+                        <option value="🏖️">🏖️ Praia</option>
+                    </select>
+                </div>
+
+                <fieldset class="interesses">
+                    <legend>Interesses de viagem (opcional)</legend>
+                    <label><input type="checkbox" name="interesse-cadastro" value="cultura"> Cultura</label>
+                    <label><input type="checkbox" name="interesse-cadastro" value="gastronomia"> Gastronomia</label>
+                    <label><input type="checkbox" name="interesse-cadastro" value="natureza"> Natureza</label>
+                    <label><input type="checkbox" name="interesse-cadastro" value="aventura"> Aventura</label>
+                    <label><input type="checkbox" name="interesse-cadastro" value="praias"> Praias</label>
+                    <label><input type="checkbox" name="interesse-cadastro" value="historia"> História</label>
+                    <label><input type="checkbox" name="interesse-cadastro" value="estudos"> Estudos</label>
+                </fieldset>
+
+                <div class="campo">
                     <label for="email-cadastro">E-mail</label>
 
                     <input
@@ -234,7 +307,22 @@
                     >
                 </div>
 
-                <button type="submit">Criar conta</button>
+                <fieldset class="consentimento-termos">
+                    <legend>Privacidade e termos</legend>
+                    <label class="checkbox-termos" for="aceita-termos-cadastro">
+                        <input type="checkbox" id="aceita-termos-cadastro" name="aceita_termos" required>
+                        <span>Li e aceito os Termos de Uso e a Política de Privacidade.</span>
+                    </label>
+                    <button type="button" class="link-termos" data-abrir-termos>
+                        Ler termos e política
+                    </button>
+                </fieldset>
+
+                <p class="nota-privacidade">
+                    Compartilhar localização é opcional. Você poderá ativar ou pausar essa permissão depois de criar a conta.
+                </p>
+
+                <button type="submit" id="botao-cadastrar" disabled>Criar conta</button>
             </form>
 
             <p id="mensagem-cadastro" aria-live="polite"></p>
@@ -294,6 +382,27 @@
 
             <form id="form-perfil">
                 <div class="campo">
+                    <label for="nome-perfil">Seu nome</label>
+                    <input type="text" id="nome-perfil" name="nome" autocomplete="name" required>
+                </div>
+
+                <div class="campo">
+                    <label for="bio-perfil">Bio e interesses de viagem</label>
+                    <textarea
+                        id="bio-perfil"
+                        name="bio"
+                        rows="3"
+                        maxlength="280"
+                        placeholder="Conte um pouco sobre você e os lugares que gosta de conhecer."
+                    ></textarea>
+                </div>
+
+                <div class="campo">
+                    <label for="pais-atual">Em qual país você mora?</label>
+                    <input type="text" id="pais-atual" name="pais_atual" autocomplete="country-name" required>
+                </div>
+
+                <div class="campo">
                     <label for="cidade-atual">
                         Em qual cidade você mora?
                     </label>
@@ -304,6 +413,17 @@
                         name="cidade_atual"
                         required
                     >
+                </div>
+
+                <div class="campo">
+                    <label for="avatar-perfil">Escolha um avatar</label>
+                    <select id="avatar-perfil" name="avatar">
+                        <option value="🌍">🌍 Viajante</option>
+                        <option value="✈️">✈️ Explorador</option>
+                        <option value="🧭">🧭 Aventureiro</option>
+                        <option value="🏕️">🏕️ Natureza</option>
+                        <option value="🏖️">🏖️ Praia</option>
+                    </select>
                 </div>
 
                 <div class="campo">
@@ -407,6 +527,12 @@
                         >
                         Estudos
                     </label>
+
+                    <label><input type="checkbox" name="interesse-perfil" value="gastronomia"> Gastronomia</label>
+                    <label><input type="checkbox" name="interesse-perfil" value="natureza"> Natureza</label>
+                    <label><input type="checkbox" name="interesse-perfil" value="aventura"> Aventura</label>
+                    <label><input type="checkbox" name="interesse-perfil" value="praias"> Praias</label>
+                    <label><input type="checkbox" name="interesse-perfil" value="historia"> História</label>
                 </fieldset>
 
                 <div class="campo">
@@ -428,6 +554,17 @@
                         </option>
                     </select>
                 </div>
+
+                <fieldset class="consentimento-termos">
+                    <legend>Privacidade e termos</legend>
+                    <label class="checkbox-termos" for="aceita-termos-perfil">
+                        <input type="checkbox" id="aceita-termos-perfil" name="aceita_termos" required>
+                        <span>Li e aceito os Termos de Uso e a Política de Privacidade.</span>
+                    </label>
+                    <button type="button" class="link-termos" data-abrir-termos>
+                        Ler termos e política
+                    </button>
+                </fieldset>
 
                 <button type="submit">Salvar perfil</button>
             </form>
@@ -570,6 +707,31 @@
     <footer class="rodape">
         <p>© LÁ — Antes de ir, conheça quem está lá.</p>
     </footer>
+
+    <dialog id="modal-termos" class="modal-termos" aria-labelledby="titulo-termos">
+        <div class="modal-termos-conteudo">
+            <h2 id="titulo-termos">Termos de Uso e Política de Privacidade</h2>
+            <p>
+                Use o LÁ com respeito e compartilhe apenas informações que se sinta confortável em fornecer.
+                Nome, bio, país, cidade, avatar e interesses são salvos no armazenamento local deste navegador.
+            </p>
+            <h3>Localização é opcional</h3>
+            <p>
+                O compartilhamento em tempo real só começa quando você o ativa e permite o acesso no navegador.
+                Enquanto estiver ativo, o LÁ atualiza as coordenadas neste dispositivo. Elas não são enviadas a
+                um servidor nem mostradas no perfil público.
+            </p>
+            <p>
+                Você pode pausar a qualquer momento. Ao pausar, a leitura contínua é interrompida e as coordenadas
+                salvas são apagadas. Também é possível revogar a permissão nas configurações do navegador.
+            </p>
+            <p>
+                O acesso à localização depende de um navegador compatível e de uma conexão segura. A permissão do
+                navegador é separada da aceitação destes termos.
+            </p>
+            <button type="button" id="fechar-termos">Fechar</button>
+        </div>
+    </dialog>
 
     <script src="script.js"></script>
 
