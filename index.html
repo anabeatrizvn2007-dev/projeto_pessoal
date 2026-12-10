@@ -32,7 +32,7 @@
             <a href="#inicio">Início</a>
             <a href="#encontrar">Explorar</a>
             <a href="#conexoes">Conexões</a>
-            <a href="#conversas">Conversas</a>
+            <a href="#conversas">Conversas <span id="badge-nav-nao-lidas" class="badge-nao-lidas" hidden></span></a>
             <a href="#destinos">Destinos</a>
             <a href="#assistente">Assistente IA</a>
             <a href="#perfil">Meu perfil</a>
@@ -40,6 +40,8 @@
             <a href="#login">Entrar</a>
         </nav>
     </header>
+
+    <div id="toast-notificacoes" class="toast-notificacoes" role="status" aria-live="polite" aria-atomic="false"></div>
 
     <main>
 
@@ -310,7 +312,7 @@
                         </div>
                         <div class="upload-avatar-campos">
                             <input type="file" id="foto-cadastro" name="foto" accept="image/*">
-                            <small>JPG, PNG ou WebP, até 2 MB. Fotos na nuvem são públicas; no modo local, usamos iniciais.</small>
+                            <small>JPG, PNG ou WebP, até 2 MB. Fotos na nuvem são públicas; no modo local, ficam neste navegador.</small>
                             <p id="status-foto-cadastro" class="status-foto-avatar" role="status" aria-live="polite">
                                 Sem foto; suas iniciais serão exibidas.
                             </p>
@@ -473,7 +475,7 @@
                         </div>
                         <div class="upload-avatar-campos">
                             <input type="file" id="foto-perfil" name="foto" accept="image/*">
-                            <small>JPG, PNG ou WebP, até 2 MB. Fotos enviadas ficam públicas no bucket de avatares.</small>
+                            <small>JPG, PNG ou WebP, até 2 MB. Fotos na nuvem são públicas; no modo local, ficam neste navegador.</small>
                             <p id="status-foto-perfil" class="status-foto-avatar" role="status" aria-live="polite">
                                 Sem foto; suas iniciais serão exibidas.
                             </p>
@@ -653,6 +655,13 @@
                         <p class="destaque">Suas conexões, mais perto</p>
                         <h2>Conversas</h2>
                     </div>
+                    <button
+                        type="button"
+                        id="botao-som-notificacoes"
+                        class="botao-som-notificacoes"
+                        aria-pressed="false"
+                        aria-label="Ativar som de notificações"
+                    >🔇</button>
                     <button type="button" id="atualizar-conversas" class="botao-discreto">Atualizar</button>
                 </div>
 
@@ -743,6 +752,25 @@
                 navegador é separada da aceitação destes termos.
             </p>
             <button type="button" id="fechar-termos">Fechar</button>
+        </div>
+    </dialog>
+
+    <dialog id="modal-recorte-avatar" class="modal-recorte-avatar" aria-labelledby="titulo-recorte-avatar">
+        <div class="modal-recorte-conteudo">
+            <h2 id="titulo-recorte-avatar">Enquadre sua foto</h2>
+            <p>Arraste para posicionar e use o controle para ajustar o zoom.</p>
+            <div id="area-recorte-avatar" class="area-recorte-avatar" aria-label="Área circular de recorte" role="img">
+                <img id="imagem-recorte-avatar" alt="" draggable="false">
+            </div>
+            <div class="controle-zoom-avatar">
+                <label for="zoom-recorte-avatar">Zoom</label>
+                <input type="range" id="zoom-recorte-avatar" min="1" max="3" step="0.01" value="1">
+            </div>
+            <div class="acoes-recorte-avatar">
+                <button type="button" id="cancelar-recorte-avatar" class="botao-discreto">Cancelar</button>
+                <button type="button" id="confirmar-recorte-avatar">Usar esta foto</button>
+            </div>
+            <p id="status-recorte-avatar" role="status" aria-live="polite"></p>
         </div>
     </dialog>
 

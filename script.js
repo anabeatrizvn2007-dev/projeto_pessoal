@@ -6,6 +6,9 @@ const extensoesFotoAvatar = {
   "image/png": "png",
   "image/webp": "webp"
 };
+const arquivosAvatarRecortados = Object.create(null);
+const contagemNaoLidas = Object.create(null);
+const idsMensagensVistas = new Set();
 const supabaseConfigurado = Boolean(
   chaveAnonSupabase &&
   chaveAnonSupabase !== "COLE_SUA_ANON_KEY_AQUI"
@@ -36,6 +39,16 @@ let contatosConversasSupabase = {};
 let erroPausaLocalizacaoSupabase = false;
 let ultimaSincronizacaoLocalizacao = 0;
 let filaOperacoesLocalizacaoSupabase = Promise.resolve();
+let contextoAudioNotificacoes = null;
+let somNotificacoesAtivo = false;
+let estadoRecorteAvatar = {
+  inputId: null,
+  objectUrl: "",
+  zoom: 1,
+  offsetX: 0,
+  offsetY: 0,
+  arraste: null
+};
 
 if (supabaseConfigurado) {
   if (chaveSupabaseEhPrivada(chaveAnonSupabase)) {
@@ -107,6 +120,7 @@ document.addEventListener("DOMContentLoaded", function () {
   renderizarConexoes();
   configurarModalTermos();
   configurarFormularios();
+  configurarRecorteAvatar();
   configurarUploadsAvatar();
   configurarChat();
   configurarAssistenteTurismo();
@@ -294,6 +308,44 @@ function viajanteCorrespondeAoFiltro(viajante) {
   return true;
 }
 
+function obterContagemNaoLidas(id) {
+  return Math.max(0, Number(contagemNaoLidas[id]) || 0);
+}
+
+function criarBadgeNaoLidas(contagem, classe) {
+  if (!contagem) return "";
+  const texto = contagem > 99 ? "99+" : String(contagem);
+  return '<span class="' + classe + '" aria-label="' + contagem + ' mensagens não lidas">' +
+    texto + '</span>';
+}
+
+function atualizarBadgeMenuNaoLidas() {
+  const badge = document.getElementById("badge-nav-nao-lidas");
+  if (!badge) return;
+  const total = Object.keys(contagemNaoLidas).reduce(function (soma, id) {
+    return soma + obterContagemNaoLidas(id);
+  }, 0);
+  badge.hidden = total === 0;
+  badge.textContent = total > 99 ? "99+" : String(total);
+  badge.setAttribute("aria-label", total + (total === 1 ? " mensagem não lida" : " mensagens não lidas"));
+}
+
+function marcarConversaComoLida(id) {
+  if (!id || !obterContagemNaoLidas(id)) return;
+  delete contagemNaoLidas[id];
+  atualizarBadgeMenuNaoLidas();
+  renderizarViajantesMapa();
+  renderizarListaConversas();
+}
+
+function registrarMensagemNaoLida(id) {
+  if (!id) return;
+  contagemNaoLidas[id] = obterContagemNaoLidas(id) + 1;
+  atualizarBadgeMenuNaoLidas();
+  renderizarViajantesMapa();
+  renderizarListaConversas();
+}
+
 function renderizarViajantesMapa() {
   const lista = document.getElementById("lista-viajantes-mapa");
   const status = document.getElementById("status-mapa");
@@ -326,12 +378,13 @@ function renderizarViajantesMapa() {
     const interesses = viajante.interesses.map(function (interesse) {
       return '<span class="tag-interesse-mapa">' + escaparHTML(interesse) + '</span>';
     }).join("");
+    const badgeNaoLidas = criarBadgeNaoLidas(obterContagemNaoLidas(viajante.id), "badge-conversa");
 
     return (
       '<article class="cartao-viajante-mapa">' +
         criarAvatarMarkup(viajante.avatar, viajante.nome, "avatar-viajante-mapa") +
         '<div class="dados-viajante-mapa">' +
-          '<h4>' + escaparHTML(viajante.nome) + '</h4>' +
+          '<h4>' + escaparHTML(viajante.nome) + badgeNaoLidas + '</h4>' +
           '<p>' + escaparHTML(viajante.cidade) + ', ' + escaparHTML(viajante.pais) + '</p>' +
           '<div class="interesses-viajante-mapa">' + interesses + '</div>' +
           '<span class="status-viajante-mapa ' + (viajante.online ? "online" : "offline") + '">' +
@@ -508,13 +561,25 @@ function obterUrlPublicaAvatar(avatar) {
 }
 
 function criarAvatarMarkup(avatar, nome, classe) {
-  const url = obterUrlPublicaAvatar(avatar);
-  if (url) {
-    return '<img class="' + classe + ' avatar-foto" src="' + escaparHTML(url) + '" alt="" decoding="async" referrerpolicy="no-referrer">';
+  const src = obterSrcAvatar(avatar);
+  if (src) {
+    return '<img class="' + classe + ' avatar-foto" src="' + escaparHTML(src) + '" alt="" decoding="async" referrerpolicy="no-referrer">';
   }
   return '<span class="' + classe + ' avatar-iniciais" aria-hidden="true">' +
     escaparHTML(obterIniciaisAvatar(nome)) +
     '</span>';
+}
+
+function obterSrcAvatar(avatar) {
+  const url = obterUrlPublicaAvatar(avatar);
+  if (url) return url;
+  if (
+    !usarSupabase &&
+    typeof avatar === "string" &&
+    avatar.length <= 800000 &&
+    /^data:image\/(?:webp|jpeg);base64,[A-Za-z0-9+/]+={0,2}$/.test(avatar)
+  ) return avatar;
+  return "";
 }
 
 function renderizarAvatarElemento(elemento, avatar, nome) {
@@ -589,7 +654,7 @@ async function removerFotoAvatar(caminho) {
 
 function atualizarPreviaAvatar(input, preview, nome, status) {
   if (!preview) return;
-  const arquivo = input && input.files && input.files[0];
+  const arquivo = input && arquivosAvatarRecortados[input.id];
   const objectUrlAnterior = preview.dataset.objectUrl;
   preview.textContent = "";
   if (preview.dataset.objectUrl) {
@@ -609,13 +674,13 @@ function atualizarPreviaAvatar(input, preview, nome, status) {
   }
 
   const avatar = preview.dataset.avatarUrl || "";
-  const url = obterUrlPublicaAvatar(avatar);
-  if (url) {
+  const src = obterSrcAvatar(avatar);
+  if (src) {
     const imagem = document.createElement("img");
     imagem.className = "avatar-preview-imagem";
-    imagem.src = url;
+    imagem.src = src;
     imagem.alt = "";
-    imagem.referrerPolicy = "no-referrer";
+    if (src.indexOf("https://") === 0) imagem.referrerPolicy = "no-referrer";
     preview.appendChild(imagem);
     if (status) status.textContent = "Foto atual. Selecione outra para substituí-la.";
     return;
@@ -626,6 +691,226 @@ function atualizarPreviaAvatar(input, preview, nome, status) {
   iniciais.textContent = obterIniciaisAvatar(nome);
   preview.appendChild(iniciais);
   if (status) status.textContent = "Sem foto; suas iniciais serão exibidas.";
+}
+
+function atualizarPosicaoImagemRecorte() {
+  const area = document.getElementById("area-recorte-avatar");
+  const imagem = document.getElementById("imagem-recorte-avatar");
+  if (!area || !imagem || !imagem.naturalWidth || !imagem.naturalHeight) return;
+  const tamanho = area.clientWidth;
+  const escalaBase = Math.max(tamanho / imagem.naturalWidth, tamanho / imagem.naturalHeight);
+  const largura = imagem.naturalWidth * escalaBase * estadoRecorteAvatar.zoom;
+  const altura = imagem.naturalHeight * escalaBase * estadoRecorteAvatar.zoom;
+  const esquerdaCentral = (tamanho - largura) / 2;
+  const topoCentral = (tamanho - altura) / 2;
+  const limiteX = Math.abs(esquerdaCentral);
+  const limiteY = Math.abs(topoCentral);
+  estadoRecorteAvatar.offsetX = Math.max(-limiteX, Math.min(limiteX, estadoRecorteAvatar.offsetX));
+  estadoRecorteAvatar.offsetY = Math.max(-limiteY, Math.min(limiteY, estadoRecorteAvatar.offsetY));
+  imagem.style.width = largura + "px";
+  imagem.style.height = altura + "px";
+  imagem.style.left = (esquerdaCentral + estadoRecorteAvatar.offsetX) + "px";
+  imagem.style.top = (topoCentral + estadoRecorteAvatar.offsetY) + "px";
+}
+
+function abrirRecorteAvatar(input, arquivo, status) {
+  const dialogo = document.getElementById("modal-recorte-avatar");
+  const imagem = document.getElementById("imagem-recorte-avatar");
+  const zoom = document.getElementById("zoom-recorte-avatar");
+  if (!dialogo || !imagem || !zoom) {
+    if (status) status.textContent = "O editor de recorte não está disponível.";
+    return;
+  }
+  if (estadoRecorteAvatar.objectUrl) URL.revokeObjectURL(estadoRecorteAvatar.objectUrl);
+  estadoRecorteAvatar.inputId = input.id;
+  estadoRecorteAvatar.zoom = 1;
+  estadoRecorteAvatar.offsetX = 0;
+  estadoRecorteAvatar.offsetY = 0;
+  estadoRecorteAvatar.arraste = null;
+  estadoRecorteAvatar.objectUrl = URL.createObjectURL(arquivo);
+  zoom.value = "1";
+  imagem.onload = atualizarPosicaoImagemRecorte;
+  imagem.onerror = function () {
+    const statusRecorte = document.getElementById("status-recorte-avatar");
+    if (statusRecorte) statusRecorte.textContent = "Não foi possível abrir esta imagem. Tente outro arquivo.";
+  };
+  imagem.src = estadoRecorteAvatar.objectUrl;
+  document.getElementById("status-recorte-avatar").textContent = "";
+  if (typeof dialogo.showModal === "function") dialogo.showModal();
+  else dialogo.setAttribute("open", "");
+}
+
+function cancelarRecorteAvatar() {
+  const inputId = estadoRecorteAvatar.inputId;
+  const dialogo = document.getElementById("modal-recorte-avatar");
+  const imagem = document.getElementById("imagem-recorte-avatar");
+  if (inputId) {
+    const input = document.getElementById(inputId);
+    const preview = document.getElementById(inputId === "foto-cadastro"
+      ? "preview-avatar-cadastro"
+      : "preview-avatar-perfil");
+    const nome = document.getElementById(inputId === "foto-cadastro" ? "nome-cadastro" : "nome-perfil");
+    const status = document.getElementById(inputId === "foto-cadastro"
+      ? "status-foto-cadastro"
+      : "status-foto-perfil");
+    delete arquivosAvatarRecortados[inputId];
+    if (input) input.value = "";
+    atualizarPreviaAvatar(input, preview, nome ? nome.value : "");
+    if (status) status.textContent = "Recorte cancelado. A foto anterior foi mantida.";
+  }
+  estadoRecorteAvatar.inputId = null;
+  estadoRecorteAvatar.arraste = null;
+  if (estadoRecorteAvatar.objectUrl) URL.revokeObjectURL(estadoRecorteAvatar.objectUrl);
+  estadoRecorteAvatar.objectUrl = "";
+  if (imagem) imagem.removeAttribute("src");
+  if (dialogo && dialogo.open) dialogo.close();
+  else if (dialogo) dialogo.removeAttribute("open");
+}
+
+function criarBlobCanvas(canvas, tipo, qualidade) {
+  return new Promise(function (resolve, reject) {
+    canvas.toBlob(function (blob) {
+      if (!blob) {
+        reject(new Error("O navegador não conseguiu processar a imagem."));
+        return;
+      }
+      resolve(blob);
+    }, tipo, qualidade);
+  });
+}
+
+async function gerarArquivoAvatarRecortado() {
+  const area = document.getElementById("area-recorte-avatar");
+  const imagem = document.getElementById("imagem-recorte-avatar");
+  if (!area || !imagem || !imagem.naturalWidth || !imagem.naturalHeight) {
+    throw new Error("A imagem ainda não terminou de carregar.");
+  }
+  const tamanhoArea = area.clientWidth;
+  const escalaBase = Math.max(tamanhoArea / imagem.naturalWidth, tamanhoArea / imagem.naturalHeight);
+  const escala = escalaBase * estadoRecorteAvatar.zoom;
+  const largura = imagem.naturalWidth * escala;
+  const altura = imagem.naturalHeight * escala;
+  const esquerda = (tamanhoArea - largura) / 2 + estadoRecorteAvatar.offsetX;
+  const topo = (tamanhoArea - altura) / 2 + estadoRecorteAvatar.offsetY;
+  const tamanhoOrigem = tamanhoArea / escala;
+  const origemX = Math.max(0, Math.min(imagem.naturalWidth - tamanhoOrigem, -esquerda / escala));
+  const origemY = Math.max(0, Math.min(imagem.naturalHeight - tamanhoOrigem, -topo / escala));
+  const limiteFinal = usarSupabase ? 1800000 : 180000;
+  const canvas = document.createElement("canvas");
+  const tamanhos = [512, 384, 256];
+  const qualidades = [0.9, 0.84, 0.78, 0.72, 0.65];
+
+  for (const tamanho of tamanhos) {
+    canvas.width = tamanho;
+    canvas.height = tamanho;
+    const contexto = canvas.getContext("2d");
+    if (!contexto) throw new Error("O navegador não disponibilizou o Canvas para recortar a foto.");
+    contexto.imageSmoothingEnabled = true;
+    contexto.imageSmoothingQuality = "high";
+    contexto.drawImage(
+      imagem,
+      origemX,
+      origemY,
+      tamanhoOrigem,
+      tamanhoOrigem,
+      0,
+      0,
+      tamanho,
+      tamanho
+    );
+
+    for (const tipo of ["image/webp", "image/jpeg"]) {
+      for (const qualidade of qualidades) {
+        const blob = await criarBlobCanvas(canvas, tipo, qualidade);
+        if (blob.type === tipo && blob.size <= limiteFinal) {
+          const extensao = tipo === "image/webp" ? "webp" : "jpg";
+          return new File([blob], "avatar-" + Date.now() + "." + extensao, { type: tipo });
+        }
+      }
+    }
+  }
+  throw new Error("Não foi possível reduzir a foto para o limite de armazenamento. Tente uma imagem mais simples.");
+}
+
+function configurarRecorteAvatar() {
+  const dialogo = document.getElementById("modal-recorte-avatar");
+  const area = document.getElementById("area-recorte-avatar");
+  const imagem = document.getElementById("imagem-recorte-avatar");
+  const zoom = document.getElementById("zoom-recorte-avatar");
+  const confirmar = document.getElementById("confirmar-recorte-avatar");
+  const cancelar = document.getElementById("cancelar-recorte-avatar");
+  if (!dialogo || !area || !imagem || !zoom || !confirmar || !cancelar) return;
+
+  zoom.addEventListener("input", function () {
+    estadoRecorteAvatar.zoom = Number(zoom.value);
+    atualizarPosicaoImagemRecorte();
+  });
+  area.addEventListener("pointerdown", function (evento) {
+    if (!imagem.naturalWidth) return;
+    evento.preventDefault();
+    estadoRecorteAvatar.arraste = {
+      pointerId: evento.pointerId,
+      x: evento.clientX,
+      y: evento.clientY,
+      offsetX: estadoRecorteAvatar.offsetX,
+      offsetY: estadoRecorteAvatar.offsetY
+    };
+    if (typeof area.setPointerCapture === "function") area.setPointerCapture(evento.pointerId);
+  });
+  area.addEventListener("pointermove", function (evento) {
+    const arraste = estadoRecorteAvatar.arraste;
+    if (!arraste || arraste.pointerId !== evento.pointerId) return;
+    estadoRecorteAvatar.offsetX = arraste.offsetX + evento.clientX - arraste.x;
+    estadoRecorteAvatar.offsetY = arraste.offsetY + evento.clientY - arraste.y;
+    atualizarPosicaoImagemRecorte();
+  });
+  ["pointerup", "pointercancel", "lostpointercapture"].forEach(function (tipo) {
+    area.addEventListener(tipo, function (evento) {
+      if (estadoRecorteAvatar.arraste && estadoRecorteAvatar.arraste.pointerId === evento.pointerId) {
+        estadoRecorteAvatar.arraste = null;
+      }
+    });
+  });
+  window.addEventListener("resize", atualizarPosicaoImagemRecorte);
+  cancelar.addEventListener("click", cancelarRecorteAvatar);
+  dialogo.addEventListener("cancel", function (evento) {
+    evento.preventDefault();
+    cancelarRecorteAvatar();
+  });
+  confirmar.addEventListener("click", async function () {
+    const inputId = estadoRecorteAvatar.inputId;
+    if (!inputId) return;
+    const status = document.getElementById(inputId === "foto-cadastro"
+      ? "status-foto-cadastro"
+      : "status-foto-perfil");
+    confirmar.disabled = true;
+    document.getElementById("status-recorte-avatar").textContent = "Preparando a foto…";
+    try {
+      const arquivo = await gerarArquivoAvatarRecortado();
+      arquivosAvatarRecortados[inputId] = arquivo;
+      const input = document.getElementById(inputId);
+      const preview = document.getElementById(inputId === "foto-cadastro"
+        ? "preview-avatar-cadastro"
+        : "preview-avatar-perfil");
+      const nome = document.getElementById(inputId === "foto-cadastro" ? "nome-cadastro" : "nome-perfil");
+      atualizarPreviaAvatar(input, preview, nome ? nome.value : "");
+      if (status) {
+        status.textContent = "Foto recortada e otimizada (" +
+          (arquivo.type === "image/webp" ? "WebP" : "JPEG") + ", " +
+          Math.round(arquivo.size / 1024) + " KB).";
+      }
+      estadoRecorteAvatar.inputId = null;
+      estadoRecorteAvatar.arraste = null;
+      if (estadoRecorteAvatar.objectUrl) URL.revokeObjectURL(estadoRecorteAvatar.objectUrl);
+      estadoRecorteAvatar.objectUrl = "";
+      imagem.removeAttribute("src");
+      dialogo.close();
+    } catch (erro) {
+      document.getElementById("status-recorte-avatar").textContent = erro.message;
+    } finally {
+      confirmar.disabled = false;
+    }
+  });
 }
 
 function configurarUploadsAvatar() {
@@ -640,23 +925,20 @@ function configurarUploadsAvatar() {
     if (!input || !preview || !nome) return;
 
     input.addEventListener("change", function () {
-      const erro = validarFotoAvatar(input.files && input.files[0]);
+      delete arquivosAvatarRecortados[input.id];
+      const arquivo = input.files && input.files[0];
+      const erro = validarFotoAvatar(arquivo);
       if (erro) {
         input.value = "";
         atualizarPreviaAvatar(input, preview, nome.value);
         if (status) status.textContent = erro;
         return;
       }
-      atualizarPreviaAvatar(input, preview, nome.value);
-      if (status) {
-        status.textContent = usarSupabase
-          ? "Foto pronta. Será enviada ao salvar com uma sessão autenticada."
-          : "Prévia ativa. No modo local, a foto não será enviada nem armazenada.";
-      }
+      if (arquivo) abrirRecorteAvatar(input, arquivo, status);
     });
 
     nome.addEventListener("input", function () {
-      if (!input.files || !input.files.length) {
+      if (!arquivosAvatarRecortados[input.id]) {
         atualizarPreviaAvatar(input, preview, nome.value, status);
       }
     });
@@ -665,10 +947,38 @@ function configurarUploadsAvatar() {
     if (form) {
       form.addEventListener("reset", function () {
         window.setTimeout(function () {
+          delete arquivosAvatarRecortados[input.id];
           preview.dataset.avatarUrl = "";
           atualizarPreviaAvatar(input, preview, nome.value);
           if (status) status.textContent = "Sem foto; suas iniciais serão exibidas.";
         }, 0);
+      });
+    }
+
+    function obterArquivoAvatar(input) {
+      if (!input) return null;
+      return arquivosAvatarRecortados[input.id] || null;
+    }
+
+    function converterFotoAvatarParaDataUrl(arquivo) {
+      return new Promise(function (resolve, reject) {
+        const leitor = new FileReader();
+        leitor.onload = function () {
+          const resultado = leitor.result;
+          if (
+            typeof resultado !== "string" ||
+            !/^data:image\/(?:webp|jpeg);base64,[A-Za-z0-9+/]+={0,2}$/.test(resultado) ||
+            resultado.length > 320000
+          ) {
+            reject(new Error("A foto recortada não pôde ser armazenada no navegador. Tente outra imagem."));
+            return;
+          }
+          resolve(resultado);
+        };
+        leitor.onerror = function () {
+          reject(new Error("Não foi possível ler a foto recortada no navegador."));
+        };
+        leitor.readAsDataURL(arquivo);
       });
     }
 
@@ -1157,7 +1467,7 @@ function configurarFormularios() {
       const senha = document.getElementById("senha-cadastro").value;
       const perfil = criarPerfilLegadoDoFormulario(formCadastro, "interesse-cadastro", nome);
       const campoFotoCadastro = document.getElementById("foto-cadastro");
-      const arquivoFoto = campoFotoCadastro && campoFotoCadastro.files[0];
+      const arquivoFoto = obterArquivoAvatar(campoFotoCadastro);
       const erroFoto = validarFotoAvatar(arquivoFoto);
       if (erroFoto) {
         document.getElementById("status-foto-cadastro").textContent = erroFoto;
@@ -1166,6 +1476,15 @@ function configurarFormularios() {
       if (usarSupabase) {
         await cadastrarUsuarioSupabase(email, senha, perfil, arquivoFoto, formCadastro, botaoCadastrar, mensagemCadastro);
         return;
+      }
+
+      if (arquivoFoto) {
+        try {
+          perfil.avatar = await converterFotoAvatarParaDataUrl(arquivoFoto);
+        } catch (erro) {
+          if (mensagemCadastro) mensagemCadastro.textContent = "Não foi possível salvar a foto: " + erro.message;
+          return;
+        }
       }
 
       const contas = JSON.parse(localStorage.getItem("la_contas") || "[]");
@@ -1191,13 +1510,17 @@ function configurarFormularios() {
       });
 
       contas.push({ nome: nome, email: email, senha: senha, usuario: usuario });
-      localStorage.setItem("la_contas", JSON.stringify(contas));
-      persistirUsuario(usuario);
+      try {
+        localStorage.setItem("la_contas", JSON.stringify(contas));
+        persistirUsuario(usuario);
+      } catch (erro) {
+        if (mensagemCadastro) mensagemCadastro.textContent =
+          "Não foi possível salvar o cadastro neste navegador: " + erro.message;
+        return;
+      }
 
       if (mensagemCadastro) {
-        mensagemCadastro.textContent = arquivoFoto
-          ? "Conta criada com sucesso! Bem-vindo(a), " + nome + ". A foto não foi armazenada no modo local; o perfil usa suas iniciais."
-          : "Conta criada com sucesso! Bem-vindo(a), " + nome + ".";
+        mensagemCadastro.textContent = "Conta criada com sucesso! Bem-vindo(a), " + nome + ".";
       }
       atualizarStatusConta();
       carregarPerfilSalvo();
@@ -1262,7 +1585,7 @@ function configurarFormularios() {
       perfil.languages = document.getElementById("idiomas-perfil").value.trim();
       perfil.role = document.getElementById("tipo-perfil").value;
       const campoFotoPerfil = document.getElementById("foto-perfil");
-      const arquivoFoto = campoFotoPerfil && campoFotoPerfil.files[0];
+      const arquivoFoto = obterArquivoAvatar(campoFotoPerfil);
       const erroFoto = validarFotoAvatar(arquivoFoto);
       if (erroFoto) {
         document.getElementById("status-foto-perfil").textContent = erroFoto;
@@ -1270,6 +1593,10 @@ function configurarFormularios() {
       }
 
       const usuario = obterUsuarioAtivo();
+      const previewFotoPerfil = document.getElementById("preview-avatar-perfil");
+      const avatarAnterior = usuario
+        ? usuario.profile.avatar
+        : (previewFotoPerfil ? previewFotoPerfil.dataset.avatarUrl : "");
       let avisoSalvamento = "";
       if (usarSupabase && !usuario) {
         const mensagem = document.getElementById("mensagem-perfil");
@@ -1277,10 +1604,19 @@ function configurarFormularios() {
         return;
       }
       if (usuario) {
-        const avatarAnterior = usuario.profile.avatar;
-        perfil.avatar = usarSupabase && !arquivoFoto
-          ? (avatarAnterior || obterIniciaisAvatar(nome))
-          : obterIniciaisAvatar(nome);
+        if (usarSupabase) {
+          perfil.avatar = arquivoFoto ? obterIniciaisAvatar(nome) : (avatarAnterior || obterIniciaisAvatar(nome));
+        } else if (arquivoFoto) {
+          try {
+            perfil.avatar = await converterFotoAvatarParaDataUrl(arquivoFoto);
+          } catch (erro) {
+            const mensagem = document.getElementById("mensagem-perfil");
+            if (mensagem) mensagem.textContent = "Não foi possível salvar a foto: " + erro.message;
+            return;
+          }
+        } else {
+          perfil.avatar = avatarAnterior || obterIniciaisAvatar(nome);
+        }
         usuario.name = nome;
         usuario.profile = perfil;
         usuario.privacy.terms.accepted = true;
@@ -1297,25 +1633,47 @@ function configurarFormularios() {
             return;
           }
         } else {
-          persistirUsuario(usuario);
+          try {
+            persistirUsuario(usuario);
+          } catch (erro) {
+            const mensagem = document.getElementById("mensagem-perfil");
+            if (mensagem) mensagem.textContent = "Não foi possível salvar o perfil neste navegador: " + erro.message;
+            return;
+          }
         }
         atualizarStatusConta();
       } else {
-        perfil.avatar = obterIniciaisAvatar(nome);
-        localStorage.setItem("la_perfil", JSON.stringify({
-          nome: nome,
-          bio: perfil.bio,
-          paisAtual: perfil.currentLocation.country,
-          cidadeAtual: perfil.currentLocation.city,
-          avatar: perfil.avatar,
-          interesses: perfil.travelInterests,
-          destino: perfil.destination,
-          objetivo: perfil.goal,
-          idiomas: perfil.languages,
-          tipo: perfil.role,
-          termosAceitos: true,
-          termosAceitosEm: new Date().toISOString()
-        }));
+        if (arquivoFoto) {
+          try {
+            perfil.avatar = await converterFotoAvatarParaDataUrl(arquivoFoto);
+          } catch (erro) {
+            const mensagem = document.getElementById("mensagem-perfil");
+            if (mensagem) mensagem.textContent = "Não foi possível salvar a foto: " + erro.message;
+            return;
+          }
+        } else {
+          perfil.avatar = avatarAnterior || obterIniciaisAvatar(nome);
+        }
+        try {
+          localStorage.setItem("la_perfil", JSON.stringify({
+            nome: nome,
+            bio: perfil.bio,
+            paisAtual: perfil.currentLocation.country,
+            cidadeAtual: perfil.currentLocation.city,
+            avatar: perfil.avatar,
+            interesses: perfil.travelInterests,
+            destino: perfil.destination,
+            objetivo: perfil.goal,
+            idiomas: perfil.languages,
+            tipo: perfil.role,
+            termosAceitos: true,
+            termosAceitosEm: new Date().toISOString()
+          }));
+        } catch (erro) {
+          const mensagem = document.getElementById("mensagem-perfil");
+          if (mensagem) mensagem.textContent = "Não foi possível salvar o perfil neste navegador: " + erro.message;
+          return;
+        }
       }
 
       if (!usarSupabase && perfil.role === "morador" && perfil.currentLocation.city) {
@@ -1337,9 +1695,7 @@ function configurarFormularios() {
       carregarPerfilSalvo();
       const mensagem = document.getElementById("mensagem-perfil");
       if (mensagem) {
-        mensagem.textContent = avisoSalvamento || (!usarSupabase && arquivoFoto
-          ? "Perfil salvo localmente. A foto não foi armazenada; o perfil usa suas iniciais."
-          : "Perfil salvo com sucesso.");
+        mensagem.textContent = avisoSalvamento || "Perfil salvo com sucesso.";
       }
     });
   }
@@ -1620,16 +1976,31 @@ function tratarEventoRealtimeSupabase(payload) {
     });
     return;
   }
-  atualizarConversasSupabase().catch(function (erro) {
-    definirStatusSupabase("Não foi possível atualizar as conversas: " + erro.message, true);
-  });
-  const registro = payload.new || payload.old || {};
-  const interlocutor = registro.sender_id === (usuarioSupabase && usuarioSupabase.id)
-    ? registro.receiver_id
-    : registro.sender_id;
-  if (conversaAtivaId && interlocutor === conversaAtivaId) {
-    renderizarMensagensSupabase(conversaAtivaId).catch(mostrarErroChat);
+  const mensagem = payload.new || {};
+  if (
+    payload.eventType !== "INSERT" ||
+    !usuarioSupabase ||
+    mensagem.receiver_id !== usuarioSupabase.id ||
+    !mensagem.sender_id ||
+    mensagem.sender_id === usuarioSupabase.id ||
+    (mensagem.id && idsMensagensVistas.has(mensagem.id))
+  ) return;
+
+  if (mensagem.id) {
+    idsMensagensVistas.add(mensagem.id);
+    if (idsMensagensVistas.size > 500) {
+      idsMensagensVistas.delete(idsMensagensVistas.values().next().value);
+    }
   }
+  Promise.resolve().then(async function () {
+    const contato = await obterContatoMensagem(mensagem.sender_id);
+    const conversaVisivel = tratarMensagemRecebida(contato, mensagem);
+    const tarefas = [atualizarConversasSupabase()];
+    if (conversaVisivel) tarefas.push(renderizarMensagensSupabase(contato.id));
+    await Promise.all(tarefas);
+  }).catch(function (erro) {
+    definirStatusSupabase("Mensagem recebida, mas não foi possível atualizar o chat: " + erro.message, true);
+  });
 }
 
 function configurarRealtimeSupabase() {
@@ -1642,7 +2013,12 @@ function configurarRealtimeSupabase() {
   canalRealtimeSupabase = supabaseClient
     .channel("la-live-" + usuarioSupabase.id)
     .on("postgres_changes", { event: "*", schema: "public", table: "profiles" }, tratarEventoRealtimeSupabase)
-    .on("postgres_changes", { event: "*", schema: "public", table: "messages" }, tratarEventoRealtimeSupabase)
+    .on("postgres_changes", {
+      event: "INSERT",
+      schema: "public",
+      table: "messages",
+      filter: "receiver_id=eq." + usuarioSupabase.id
+    }, tratarEventoRealtimeSupabase)
     .subscribe(function (status) {
       if (status === "CHANNEL_ERROR" || status === "TIMED_OUT") {
         definirStatusSupabase("A conexão em tempo real falhou. O mapa e o chat ainda podem ser atualizados manualmente.", true);
@@ -1663,6 +2039,10 @@ async function aplicarSessaoSupabase(sessao) {
     conversasSupabase = [];
     contatosConversasSupabase = {};
     viajantesMapa = [];
+    conversaAtivaId = null;
+    Object.keys(contagemNaoLidas).forEach(function (id) { delete contagemNaoLidas[id]; });
+    idsMensagensVistas.clear();
+    atualizarBadgeMenuNaoLidas();
     if (canalRealtimeSupabase && supabaseClient) {
       await supabaseClient.removeChannel(canalRealtimeSupabase);
       canalRealtimeSupabase = null;
@@ -1682,6 +2062,12 @@ async function aplicarSessaoSupabase(sessao) {
       ? "Modo nuvem configurado, mas o site está aberto via file://. Sirva-o por localhost ou HTTPS para conectar ao Supabase."
       : "Modo nuvem configurado. Entre ou crie uma conta para sincronizar seus dados.");
     return;
+  }
+
+  if (usuarioSupabase && usuarioSupabase.id !== sessao.user.id) {
+    Object.keys(contagemNaoLidas).forEach(function (id) { delete contagemNaoLidas[id]; });
+    idsMensagensVistas.clear();
+    atualizarBadgeMenuNaoLidas();
   }
 
   const { data, error } = await supabaseClient
@@ -2061,6 +2447,7 @@ function renderizarListaConversas() {
           '<strong>' + escaparHTML(conversa.nome) + '</strong>' +
           '<span>' + escaparHTML(resumo) + '</span>' +
         '</span>' +
+        criarBadgeNaoLidas(obterContagemNaoLidas(item.id), "badge-conversa") +
         '<time datetime="' + escaparHTML(data) + '">' + escaparHTML(formatarDataHoraChat(data)) + '</time>' +
       '</button>'
     );
@@ -2101,12 +2488,182 @@ function renderizarListaConversasSupabase() {
           '<strong>' + escaparHTML(conversa.nome) + '</strong>' +
           '<span>' + escaparHTML(resumo) + '</span>' +
         '</span>' +
+        criarBadgeNaoLidas(obterContagemNaoLidas(conversa.id), "badge-conversa") +
         '<time datetime="' + escaparHTML(conversa.updatedAt) + '">' +
           escaparHTML(formatarDataHoraChat(conversa.updatedAt)) +
         '</time>' +
       '</button>'
     );
   }).join("");
+}
+
+function atualizarBotaoSomNotificacoes() {
+  const botao = document.getElementById("botao-som-notificacoes");
+  if (!botao) return;
+  botao.textContent = somNotificacoesAtivo ? "🔊" : "🔇";
+  botao.setAttribute("aria-pressed", somNotificacoesAtivo ? "true" : "false");
+  botao.setAttribute(
+    "aria-label",
+    somNotificacoesAtivo ? "Silenciar notificações sonoras" : "Ativar som de notificações"
+  );
+  botao.title = somNotificacoesAtivo ? "Som de notificações ativado" : "Som de notificações silenciado";
+}
+
+function alternarSomNotificacoes() {
+  const AudioContextDisponivel = window.AudioContext || window.webkitAudioContext;
+  if (!AudioContextDisponivel) {
+    const botao = document.getElementById("botao-som-notificacoes");
+    if (botao) {
+      botao.disabled = true;
+      botao.setAttribute("aria-label", "Som não disponível neste navegador");
+      botao.title = "Som não disponível neste navegador";
+    }
+    return;
+  }
+
+  if (somNotificacoesAtivo) {
+    somNotificacoesAtivo = false;
+    atualizarBotaoSomNotificacoes();
+    return;
+  }
+
+  contextoAudioNotificacoes = contextoAudioNotificacoes || new AudioContextDisponivel();
+  contextoAudioNotificacoes.resume().then(function () {
+    somNotificacoesAtivo = true;
+    atualizarBotaoSomNotificacoes();
+  }).catch(function () {
+    const botao = document.getElementById("botao-som-notificacoes");
+    if (botao) botao.title = "Não foi possível ativar o áudio; tente novamente.";
+  });
+}
+
+function tocarSomNotificacao() {
+  if (!somNotificacoesAtivo || !contextoAudioNotificacoes) return;
+  const tocar = function () {
+    const agora = contextoAudioNotificacoes.currentTime;
+    const oscilador = contextoAudioNotificacoes.createOscillator();
+    const volume = contextoAudioNotificacoes.createGain();
+    oscilador.type = "sine";
+    oscilador.frequency.setValueAtTime(660, agora);
+    oscilador.frequency.exponentialRampToValueAtTime(520, agora + 0.16);
+    volume.gain.setValueAtTime(0.0001, agora);
+    volume.gain.exponentialRampToValueAtTime(0.07, agora + 0.02);
+    volume.gain.exponentialRampToValueAtTime(0.0001, agora + 0.2);
+    oscilador.connect(volume);
+    volume.connect(contextoAudioNotificacoes.destination);
+    oscilador.start(agora);
+    oscilador.stop(agora + 0.21);
+  };
+  if (contextoAudioNotificacoes.state === "suspended") {
+    contextoAudioNotificacoes.resume().then(tocar).catch(function () {
+      somNotificacoesAtivo = false;
+      atualizarBotaoSomNotificacoes();
+    });
+    return;
+  }
+  tocar();
+}
+
+function mostrarToastMensagem(contato, mensagem) {
+  const container = document.getElementById("toast-notificacoes");
+  if (!container) return;
+  while (container.children.length >= 3) container.firstElementChild.remove();
+
+  const toast = document.createElement("button");
+  const titulo = document.createElement("strong");
+  const trecho = document.createElement("span");
+  toast.type = "button";
+  toast.className = "toast-mensagem";
+  toast.dataset.contactId = String(contato.id);
+  titulo.textContent = "Nova mensagem de " + contato.nome;
+  trecho.textContent = String(mensagem.content || mensagem.texto || "Abra a conversa para ler.")
+    .replace(/\s+/g, " ")
+    .slice(0, 120);
+  toast.appendChild(titulo);
+  toast.appendChild(trecho);
+  toast.setAttribute("aria-label", titulo.textContent + ": " + trecho.textContent);
+  toast.addEventListener("click", function () {
+    window.clearTimeout(toast.dataset.timeoutId);
+    toast.remove();
+    abrirConversa(contato.nome, contato.cidade, contato.avatar, contato.id)
+      .catch(mostrarErroChat);
+  });
+  container.appendChild(toast);
+  toast.dataset.timeoutId = String(window.setTimeout(function () {
+    toast.remove();
+  }, 6500));
+}
+
+function limparToastsDaConversa(id) {
+  document.querySelectorAll(".toast-mensagem").forEach(function (toast) {
+    if (toast.dataset.contactId === String(id)) {
+      window.clearTimeout(Number(toast.dataset.timeoutId));
+      toast.remove();
+    }
+  });
+}
+
+function tratarMensagemRecebida(contato, mensagem) {
+  const chat = document.getElementById("chat");
+  const conversaVisivel = conversaAtivaId === contato.id &&
+    chat && !chat.hidden && document.visibilityState === "visible";
+  if (conversaVisivel) {
+    marcarConversaComoLida(contato.id);
+    return true;
+  }
+  registrarMensagemNaoLida(contato.id);
+  mostrarToastMensagem(contato, mensagem);
+  tocarSomNotificacao();
+  return false;
+}
+
+async function obterContatoMensagem(senderId) {
+  const viajante = viajantesMapa.find(function (item) { return item.id === senderId; });
+  if (viajante) {
+    return { id: viajante.id, nome: viajante.nome, cidade: viajante.cidade, avatar: viajante.avatar };
+  }
+  const contatoSalvo = contatosConversasSupabase[senderId];
+  if (contatoSalvo) return contatoSalvo;
+  if (supabaseClient) {
+    const { data, error } = await supabaseClient
+      .from("profiles")
+      .select("id,nome,cidade,avatar")
+      .eq("id", senderId)
+      .maybeSingle();
+    if (!error && data) {
+      return { id: data.id, nome: data.nome, cidade: data.cidade, avatar: data.avatar || "🌍" };
+    }
+    if (error) {
+      definirStatusSupabase("Mensagem recebida, mas não foi possível carregar o perfil do remetente: " + error.message, true);
+    }
+  }
+  return { id: senderId, nome: "Viajante", cidade: "", avatar: "🌍" };
+}
+
+function simularRespostaLocal(id) {
+  const dados = obterArmazenamentoConversasMapa();
+  const conversa = dados.conversations[id];
+  if (!conversa) return;
+  const mensagem = {
+    id: "local-sim-" + Date.now() + "-" + Math.random().toString(36).slice(2),
+    remetente: "viajante",
+    texto: "Resposta demonstrativa — este chat está em modo local e não envia mensagens a viajantes reais.",
+    enviadaEm: new Date().toISOString()
+  };
+  conversa.mensagens.push(mensagem);
+  conversa.updatedAt = mensagem.enviadaEm;
+  salvarArmazenamentoConversasMapa(dados);
+
+  const contato = {
+    id: id,
+    nome: conversa.nome,
+    cidade: conversa.cidade,
+    avatar: conversa.avatar
+  };
+  const conversaVisivel = tratarMensagemRecebida(contato, mensagem);
+  if (conversaVisivel) renderizarMensagensConversa(id);
+  renderizarListaConversas();
+  renderizarViajantesMapa();
 }
 
 function renderizarMensagensConversa(id) {
@@ -2131,7 +2688,8 @@ function renderizarMensagensConversa(id) {
     texto.textContent = mensagem.texto;
     const horario = document.createElement("time");
     horario.dateTime = mensagem.enviadaEm;
-    horario.textContent = "Você · " + formatarDataHoraChat(mensagem.enviadaEm);
+    horario.textContent = (mensagem.remetente === "eu" ? "Você · " : conversa.nome + " · ") +
+      formatarDataHoraChat(mensagem.enviadaEm);
     item.appendChild(texto);
     item.appendChild(horario);
     lista.appendChild(item);
@@ -2184,6 +2742,7 @@ async function renderizarMensagensSupabase(id) {
 }
 
 async function abrirConversa(nome, cidade, avatar, id) {
+  limparToastsDaConversa(id);
   const viajante = viajantesMapa.find(function (item) {
     return item.id === id || (item.nome === nome && item.cidade === cidade);
   });
@@ -2205,6 +2764,7 @@ async function abrirConversa(nome, cidade, avatar, id) {
       };
     }
     conversaAtivaId = contato.id;
+    marcarConversaComoLida(contato.id);
     document.getElementById("estado-chat-vazio").hidden = true;
     document.getElementById("chat").hidden = false;
     document.getElementById("titulo-chat").textContent = "Conversando com " + contato.nome;
@@ -2247,12 +2807,13 @@ async function abrirConversa(nome, cidade, avatar, id) {
   salvarArmazenamentoConversasMapa(dados);
 
   conversaAtivaId = viajante.id;
+  marcarConversaComoLida(viajante.id);
   document.getElementById("estado-chat-vazio").hidden = true;
   document.getElementById("chat").hidden = false;
   document.getElementById("titulo-chat").textContent = "Conversando com " + viajante.nome;
   renderizarAvatarElemento(document.getElementById("avatar-chat"), conversa.avatar, conversa.nome);
   document.getElementById("aviso-chat").textContent =
-    "Mensagens salvas neste navegador; não são entregues ao viajante sem um serviço de chat online.";
+    "Modo local: mensagens ficam neste navegador; respostas demonstrativas não são enviadas a pessoas reais.";
   renderizarListaConversas();
   renderizarMensagensConversa(conversaAtivaId);
   document.getElementById("chat").scrollIntoView({ behavior: "smooth", block: "start" });
@@ -2282,9 +2843,27 @@ function configurarChat() {
   const lista = document.getElementById("lista-conversas");
   const busca = document.getElementById("buscar-conversa");
   const botaoAtualizar = document.getElementById("atualizar-conversas");
+  const botaoSom = document.getElementById("botao-som-notificacoes");
   const form = document.getElementById("form-mensagem");
   const campoMensagem = document.getElementById("texto-mensagem");
   const botaoFechar = document.getElementById("fechar-chat");
+
+  if (botaoSom) {
+    botaoSom.addEventListener("click", alternarSomNotificacoes);
+    atualizarBotaoSomNotificacoes();
+  }
+  atualizarBadgeMenuNaoLidas();
+  document.addEventListener("visibilitychange", function () {
+    const chat = document.getElementById("chat");
+    if (document.visibilityState !== "visible" || !chat || chat.hidden || !conversaAtivaId) return;
+    marcarConversaComoLida(conversaAtivaId);
+    limparToastsDaConversa(conversaAtivaId);
+    if (usarSupabase) {
+      renderizarMensagensSupabase(conversaAtivaId).catch(mostrarErroChat);
+    } else {
+      renderizarMensagensConversa(conversaAtivaId);
+    }
+  });
 
   if (lista) {
     lista.addEventListener("click", function (evento) {
@@ -2357,10 +2936,18 @@ function configurarChat() {
       conversa.updatedAt = enviadaEm;
       salvarArmazenamentoConversasMapa(dados);
       campoMensagem.value = "";
+      const idConversaResposta = conversaAtivaId;
       document.getElementById("aviso-chat").textContent =
-        "Mensagem salva neste navegador; ainda não foi enviada ao viajante.";
+        "Modo local: resposta demonstrativa em instantes; nada será enviado a viajantes reais.";
       renderizarMensagensConversa(conversaAtivaId);
       renderizarListaConversas();
+      window.setTimeout(function () {
+        try {
+          simularRespostaLocal(idConversaResposta);
+        } catch (erro) {
+          mostrarErroChat(erro);
+        }
+      }, 1800);
       campoMensagem.focus();
     });
   }
