@@ -119,6 +119,7 @@ document.addEventListener("DOMContentLoaded", function () {
   atualizarStatusConta();
   renderizarConexoes();
   configurarModalTermos();
+  configurarConsentimentoCookies();
   configurarFormularios();
   configurarRecorteAvatar();
   configurarUploadsAvatar();
@@ -1169,11 +1170,21 @@ function configurarModalTermos() {
   if (!modal || !fechar) return;
 
   document.querySelectorAll("[data-abrir-termos]").forEach(function (botao) {
-    botao.addEventListener("click", function () {
+    botao.addEventListener("click", function (evento) {
+      const destino = botao.getAttribute("href");
+      if (destino && destino.charAt(0) === "#") {
+        evento.preventDefault();
+      }
       if (typeof modal.showModal === "function") {
         modal.showModal();
       } else {
         modal.setAttribute("open", "");
+      }
+      if (destino && destino.charAt(0) === "#") {
+        window.setTimeout(function () {
+          const secao = document.getElementById(destino.slice(1));
+          if (secao) secao.scrollIntoView({ block: "start" });
+        }, 0);
       }
     });
   });
@@ -1185,6 +1196,64 @@ function configurarModalTermos() {
       modal.removeAttribute("open");
     }
   });
+}
+
+function configurarConsentimentoCookies() {
+  const banner = document.getElementById("aviso-cookies");
+  const status = document.getElementById("status-cookies");
+  const linkConfiguracoes = document.getElementById("abrir-configuracoes-cookies");
+  if (!banner || !status) return;
+
+  const chave = "la_cookie_consent_v1";
+  try {
+    const salvo = localStorage.getItem(chave);
+    if (salvo) {
+      const preferencia = JSON.parse(salvo);
+      if (
+        preferencia &&
+        preferencia.version === 1 &&
+        (preferencia.choice === "accepted" || preferencia.choice === "rejected")
+      ) {
+        banner.hidden = true;
+      } else {
+        status.textContent = "A escolha salva não pôde ser reconhecida. Selecione uma opção novamente.";
+        banner.hidden = false;
+      }
+    } else {
+      banner.hidden = false;
+    }
+  } catch (erro) {
+    banner.hidden = false;
+    status.textContent = "Não foi possível ler a preferência de cookies neste navegador: " + erro.message;
+  }
+
+  banner.querySelectorAll("[data-escolha-cookies]").forEach(function (botao) {
+    botao.addEventListener("click", function () {
+      const escolha = botao.dataset.escolhaCookies;
+      try {
+        localStorage.setItem(chave, JSON.stringify({
+          version: 1,
+          choice: escolha,
+          savedAt: new Date().toISOString()
+        }));
+      } catch (erro) {
+        status.textContent = "Não foi possível salvar sua escolha neste navegador: " + erro.message;
+        return;
+      }
+      status.textContent = "";
+      banner.hidden = true;
+    });
+  });
+
+  if (linkConfiguracoes) {
+    linkConfiguracoes.addEventListener("click", function (evento) {
+      evento.preventDefault();
+      banner.hidden = false;
+      status.textContent = "Atualize sua escolha de cookies para este navegador.";
+      banner.scrollIntoView({ behavior: "smooth", block: "end" });
+      banner.querySelector("[data-escolha-cookies='accepted']").focus();
+    });
+  }
 }
 
 function definirStatusSupabase(mensagem, erro) {

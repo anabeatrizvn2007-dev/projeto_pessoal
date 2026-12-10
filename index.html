@@ -10,7 +10,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link
-        href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
+        href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&family=Oswald:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
         rel="stylesheet"
     >
     <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
@@ -44,6 +44,35 @@
     <div id="toast-notificacoes" class="toast-notificacoes" role="status" aria-live="polite" aria-atomic="false"></div>
 
     <main>
+
+        <!-- Tela inicial -->
+        <section class="apresentacao hero-editorial" aria-labelledby="titulo-hero">
+            <img
+                class="hero-imagem"
+                src="https://images.unsplash.com/photo-1470770841072-f978cf4d019e?auto=format&fit=crop&w=2400&q=85"
+                alt="Montanhas verdes e lago em uma paisagem ampla"
+                fetchpriority="high"
+                decoding="async"
+            >
+            <div class="hero-contraste" aria-hidden="true"></div>
+            <div class="apresentacao-texto">
+                <p class="destaque">
+                    Viaje mais longe. Sinta-se em casa.
+                </p>
+
+                <h2 id="titulo-hero">DESCUBRA O MUNDO<br>POR QUEM VIVE LÁ.</h2>
+
+                <p>
+                    Encontre histórias, dicas locais e pessoas que ajudam você
+                    a viver cada destino de um jeito mais próximo.
+                </p>
+
+                <a class="botao hero-botao" href="#encontrar">
+                    Encontre sua próxima conexão
+                </a>
+            </div>
+            <p class="hero-legenda">Novos lugares. Outros olhares. Mais perto de você.</p>
+        </section>
 
         <!-- Conta conectada -->
         <section class="secao" id="area-conta">
@@ -85,27 +114,6 @@
             <button type="button" id="botao-sair" hidden>
                 Sair da conta
             </button>
-        </section>
-
-        <!-- Tela inicial -->
-        <section class="apresentacao">
-            <div class="apresentacao-texto">
-                <p class="destaque">
-                    Sua próxima conexão começa aqui
-                </p>
-
-                <h2>Conheça o seu destino através de quem vive lá.</h2>
-
-                <p>
-                    Vai viajar, morar, estudar ou trabalhar em outra cidade?
-                    Encontre pessoas que já vivem no seu destino e descubra
-                    como é a vida por lá.
-                </p>
-
-                <a class="botao" href="#encontrar">
-                    Encontrar pessoas
-                </a>
-            </div>
         </section>
 
         <!-- Busca -->
@@ -719,11 +727,67 @@
             </p>
         </section>
 
+        <section class="inspiracao-editorial" aria-labelledby="titulo-inspiracao">
+            <img
+                class="inspiracao-imagem"
+                src="https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?auto=format&fit=crop&w=2200&q=80"
+                alt=""
+                loading="lazy"
+                decoding="async"
+            >
+            <div class="inspiracao-contraste" aria-hidden="true"></div>
+            <article class="cartao-inspiracao">
+                <p class="destaque">Histórias que abrem caminhos</p>
+                <h2 id="titulo-inspiracao">Mantenha-se inspirado</h2>
+                <p>Encontre novas ideias de roteiro, dicas locais e histórias de quem já chama esses lugares de casa.</p>
+                <a class="botao" href="#destinos">Descubra destinos</a>
+            </article>
+        </section>
+
     </main>
 
     <footer class="rodape">
-        <p>© LÁ — Antes de ir, conheça quem está lá.</p>
+        <div class="rodape-conteudo">
+            <div class="rodape-marca">
+                <a href="#inicio" class="rodape-logo">LÁ</a>
+                <p>Antes de ir, conheça quem está lá.</p>
+            </div>
+            <div class="rodape-coluna">
+                <h2>Explore</h2>
+                <nav class="rodape-nav" aria-label="Navegação do rodapé">
+                    <a href="#encontrar">Encontrar pessoas</a>
+                    <a href="#destinos">Destinos</a>
+                    <a href="#assistente">Assistente de viagem</a>
+                </nav>
+            </div>
+            <div class="rodape-coluna">
+                <h2>Privacidade</h2>
+                <nav class="rodape-nav" aria-label="Links de privacidade">
+                    <a href="#titulo-termos" data-abrir-termos>Termos de Uso</a>
+                    <a href="#politica-privacidade" data-abrir-termos>Política de Privacidade</a>
+                    <a href="#aviso-cookies" id="abrir-configuracoes-cookies">Configurações de cookies</a>
+                </nav>
+            </div>
+        </div>
+        <div class="rodape-base">
+            <p>© LÁ — Antes de ir, conheça quem está lá.</p>
+            <p>Cookies e armazenamento local ajudam a lembrar suas preferências neste navegador.</p>
+        </div>
     </footer>
+
+    <aside id="aviso-cookies" class="aviso-cookies" aria-labelledby="titulo-cookies" hidden>
+        <p class="aviso-cookies-etiqueta">Sua privacidade importa</p>
+        <h2 id="titulo-cookies">Uma experiência melhor, do seu jeito</h2>
+        <p>
+            Cookies lembram suas preferências e aprimoram o mapa. Os recursos essenciais continuam ativos se você rejeitar os opcionais.
+            <a href="#politica-privacidade" data-abrir-termos>Leia a Política de Privacidade</a>.
+        </p>
+        <div class="acoes-cookies">
+            <button type="button" class="aceitar-cookies" data-escolha-cookies="accepted">Aceitar</button>
+            <button type="button" class="rejeitar-cookies" data-escolha-cookies="rejected">Rejeitar todos</button>
+        </div>
+        <p id="status-cookies" role="status" aria-live="polite"></p>
+    </aside>
 
     <dialog id="modal-termos" class="modal-termos" aria-labelledby="titulo-termos">
         <div class="modal-termos-conteudo">
@@ -750,6 +814,12 @@
             <p>
                 O acesso à localização depende de um navegador compatível e de uma conexão segura. A permissão do
                 navegador é separada da aceitação destes termos.
+            </p>
+            <h3 id="politica-privacidade">Cookies e armazenamento local</h3>
+            <p>
+                A escolha de aceitar ou rejeitar cookies opcionais é guardada no armazenamento local deste navegador.
+                O site também usa armazenamento local para recursos que você utiliza, como conversas no modo local.
+                Você pode alterar sua escolha a qualquer momento em “Configurações de cookies”, no rodapé.
             </p>
             <button type="button" id="fechar-termos">Fechar</button>
         </div>

@@ -5,7 +5,7 @@
     --color-forest-700: #47735a;
     --color-forest-100: #e4ede3;
     --color-forest-050: #f2f6f0;
-    --color-sand-050: #fbf8f1;
+    --color-sand-050: #f7f5ef;
     --color-sand-100: #f3eddf;
     --color-accent: #a95739;
     --color-accent-soft: #f4e5db;
@@ -17,10 +17,11 @@
     --color-white: #ffffff;
     --font-body: "Plus Jakarta Sans", sans-serif;
     --font-heading: "Fraunces", serif;
+    --font-display: "Oswald", sans-serif;
     --space-section: clamp(24px, 4vw, 48px);
-    --radius-control: 12px;
-    --radius-card: 20px;
-    --radius-panel: 24px;
+    --radius-control: 10px;
+    --radius-card: 14px;
+    --radius-panel: 16px;
     --shadow-control: 0 2px 6px rgba(31, 58, 50, 0.08);
     --shadow-control-hover: 0 8px 18px rgba(31, 58, 50, 0.16);
     --shadow-card: 0 8px 24px rgba(31, 58, 50, 0.08);
@@ -80,15 +81,17 @@ a {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 28px;
-    padding: 18px clamp(20px, 5vw, 80px);
-    background-color: var(--color-forest-950);
-    color: var(--color-white);
+    gap: 32px;
+    padding: 15px clamp(20px, 5vw, 80px);
+    border-bottom: 1px solid var(--color-border-light);
+    background-color: var(--color-white);
+    color: var(--color-forest-950);
+    box-shadow: 0 3px 14px rgba(31, 58, 50, 0.045);
 }
 
 .logo h1 {
     margin: 0;
-    color: var(--color-white);
+    color: var(--color-forest-950);
     font-size: clamp(2.4rem, 4vw, 3rem);
     letter-spacing: 3px;
     line-height: 1;
@@ -97,12 +100,12 @@ a {
 .logo p {
     margin: 0;
     font-size: 14px;
-    color: var(--color-forest-100);
+    color: var(--color-muted);
 }
 
 /* Menu */
 
-nav {
+.cabecalho nav {
     display: flex;
     flex-wrap: wrap;
     justify-content: flex-end;
@@ -110,27 +113,27 @@ nav {
     margin: 0;
 }
 
-nav a {
+.cabecalho nav a {
     display: inline-flex;
     align-items: center;
     justify-content: center;
     min-height: 44px;
     padding: 9px 11px;
     border-radius: var(--radius-control);
-    color: var(--color-white);
+    color: var(--color-forest-950);
     font-size: 13px;
     font-weight: 600;
     transition: color var(--transition-control), background-color var(--transition-control);
 }
 
-nav a:hover {
-    background-color: rgba(255, 255, 255, 0.1);
-    color: var(--color-white);
+.cabecalho nav a:hover {
+    background-color: var(--color-forest-050);
+    color: var(--color-forest-950);
 }
 
-nav a[aria-current="page"] {
-    background-color: rgba(255, 255, 255, 0.14);
-    color: var(--color-white);
+.cabecalho nav a[aria-current="page"] {
+    background-color: var(--color-forest-100);
+    color: var(--color-forest-950);
 }
 
 .badge-nao-lidas {
@@ -197,23 +200,89 @@ nav a[aria-current="page"] {
 /* Apresentação */
 
 .apresentacao {
-    padding: clamp(64px, 9vw, 120px) clamp(24px, 8vw, 120px);
-    background-color: var(--color-forest-100);
+    position: relative;
+    display: flex;
+    align-items: center;
+    min-height: clamp(540px, 70vw, 720px);
+    overflow: hidden;
+    padding: clamp(64px, 8vw, 112px) clamp(24px, 8vw, 120px);
+    background-color: var(--color-forest-950);
+    color: var(--color-white);
+}
+
+.hero-imagem,
+.hero-contraste {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+}
+
+.hero-imagem {
+    object-fit: cover;
+    object-position: center 54%;
+}
+
+.hero-contraste {
+    background:
+        linear-gradient(90deg, rgba(18, 38, 32, 0.8) 0%, rgba(18, 38, 32, 0.55) 42%, rgba(18, 38, 32, 0.08) 100%),
+        linear-gradient(0deg, rgba(18, 38, 32, 0.34), transparent 35%);
 }
 
 .apresentacao-texto {
-    max-width: 700px;
+    position: relative;
+    z-index: 1;
+    width: min(100%, 1120px);
+    margin: 0 auto;
 }
 
 .apresentacao h2 {
-    margin-bottom: 18px;
-    max-width: 15ch;
-    font-size: clamp(2.25rem, 5vw, 3.5rem);
-    line-height: 1.08;
+    max-width: 1020px;
+    margin: 14px 0 22px;
+    color: var(--color-white);
+    font-family: var(--font-display);
+    font-size: clamp(3rem, 7vw, 6.3rem);
+    font-weight: 700;
+    letter-spacing: 0.015em;
+    line-height: 0.98;
+    text-transform: uppercase;
 }
 
 .apresentacao p {
-    max-width: 620px;
+    max-width: 590px;
+    color: rgba(255, 255, 255, 0.92);
+    font-size: clamp(1rem, 1.3vw, 1.12rem);
+}
+
+.apresentacao .destaque {
+    margin-bottom: 0;
+    color: #f2d8a6;
+}
+
+.apresentacao .hero-botao {
+    margin-top: 12px;
+    border-radius: 2px;
+    background-color: var(--color-white);
+    color: var(--color-forest-950);
+    font-weight: 700;
+}
+
+.apresentacao .hero-botao:hover {
+    background-color: var(--color-sand-100);
+    color: var(--color-forest-950);
+}
+
+.apresentacao .hero-legenda {
+    position: absolute;
+    right: clamp(24px, 5vw, 72px);
+    bottom: 20px;
+    z-index: 1;
+    margin: 0;
+    color: rgba(255, 255, 255, 0.82);
+    font-size: 0.75rem;
+    letter-spacing: 0.08em;
+    text-align: right;
+    text-transform: uppercase;
 }
 
 .destaque {
@@ -277,7 +346,7 @@ textarea:focus-visible {
     margin: var(--space-section) auto;
     padding: clamp(24px, 4vw, 48px);
     border: 1px solid var(--color-border-light);
-    border-radius: var(--radius-panel);
+    border-radius: var(--radius-card);
     background-color: var(--color-surface);
     box-shadow: var(--shadow-card);
 }
@@ -1408,43 +1477,274 @@ textarea:focus {
     min-height: 1.4em;
 }
 
-/* Rodapé */
+/* Inspiração e rodapé */
 
-.rodape {
-    padding: 28px 20px;
+.inspiracao-editorial {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    min-height: 500px;
+    overflow: hidden;
+    margin-top: clamp(56px, 8vw, 104px);
+    padding: clamp(28px, 7vw, 96px);
     background-color: var(--color-forest-950);
-    color: var(--color-white);
-    text-align: center;
 }
 
-.rodape p {
+.inspiracao-imagem,
+.inspiracao-contraste {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+}
+
+.inspiracao-imagem {
+    object-fit: cover;
+    object-position: center 52%;
+}
+
+.inspiracao-contraste {
+    background: linear-gradient(90deg, rgba(20, 43, 35, 0.02) 10%, rgba(20, 43, 35, 0.18) 48%, rgba(20, 43, 35, 0.68) 100%);
+}
+
+.cartao-inspiracao {
+    position: relative;
+    z-index: 1;
+    width: min(100%, 470px);
+    padding: clamp(28px, 4vw, 46px);
+    border: 1px solid rgba(255, 255, 255, 0.55);
+    border-radius: var(--radius-card);
+    background-color: var(--color-sand-100);
+    box-shadow: 0 18px 48px rgba(13, 30, 25, 0.2);
+}
+
+.cartao-inspiracao h2 {
+    margin-bottom: 14px;
+    border: 0;
+    padding: 0;
+    color: var(--color-forest-950);
+    font-size: clamp(2rem, 3.8vw, 2.8rem);
+}
+
+.cartao-inspiracao .destaque {
+    margin-bottom: 10px;
+}
+
+.cartao-inspiracao p:not(.destaque) {
+    margin-bottom: 22px;
+    color: var(--color-muted);
+}
+
+.cartao-inspiracao .botao {
+    border-radius: 2px;
+}
+
+.aviso-cookies {
+    position: fixed;
+    z-index: 1150;
+    bottom: 24px;
+    left: 24px;
+    width: min(390px, calc(100vw - 48px));
+    padding: 24px;
+    border: 1px solid rgba(255, 255, 255, 0.2);
+    border-radius: var(--radius-card);
+    background-color: #20352f;
+    color: var(--color-white);
+    box-shadow: 0 18px 48px rgba(13, 30, 25, 0.28);
+}
+
+.aviso-cookies-etiqueta {
+    margin-bottom: 5px;
+    color: #e8c99a;
+    font-size: 0.72rem;
+    font-weight: 700;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+}
+
+.aviso-cookies h2 {
+    margin-bottom: 10px;
+    color: var(--color-white);
+    font-family: var(--font-heading);
+    font-size: 1.4rem;
+    line-height: 1.2;
+}
+
+.aviso-cookies > p:not(.aviso-cookies-etiqueta) {
+    margin-bottom: 16px;
+    color: rgba(255, 255, 255, 0.88);
+    font-size: 0.82rem;
+    line-height: 1.55;
+}
+
+.aviso-cookies a {
+    color: var(--color-white);
+    font-weight: 700;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+}
+
+.acoes-cookies {
+    display: grid;
+    gap: 9px;
+}
+
+.acoes-cookies button {
+    width: 100%;
+    min-height: 44px;
+    border: 1px solid var(--color-white);
+    border-radius: 3px;
+    font-size: 0.88rem;
+}
+
+.acoes-cookies .aceitar-cookies {
+    background-color: var(--color-white);
+    color: var(--color-forest-950);
+}
+
+.acoes-cookies .aceitar-cookies:hover {
+    background-color: var(--color-sand-100);
+    color: var(--color-forest-950);
+}
+
+.acoes-cookies .rejeitar-cookies {
+    background-color: transparent;
+    color: var(--color-white);
+}
+
+.acoes-cookies .rejeitar-cookies:hover {
+    background-color: rgba(255, 255, 255, 0.12);
+    color: var(--color-white);
+}
+
+#status-cookies {
+    margin: 10px 0 0;
+    color: #f2d8a6;
+    font-size: 0.75rem;
+}
+
+#status-cookies:empty {
+    display: none;
+}
+
+.rodape {
+    padding: 54px clamp(24px, 7vw, 96px) 20px;
+    background-color: var(--color-forest-950);
+    color: var(--color-white);
+}
+
+.rodape-conteudo {
+    display: grid;
+    grid-template-columns: minmax(200px, 1.4fr) repeat(2, minmax(160px, 1fr));
+    gap: 36px;
+    max-width: 1180px;
+    margin: 0 auto;
+    padding-bottom: 38px;
+}
+
+.rodape-logo {
+    display: inline-block;
+    margin-bottom: 8px;
+    color: var(--color-white);
+    font-family: var(--font-display);
+    font-size: 3.25rem;
+    font-weight: 700;
+    line-height: 1;
+}
+
+.rodape-marca p,
+.rodape-base p {
     margin: 0;
-    font-size: 14px;
+    color: rgba(255, 255, 255, 0.76);
+    font-size: 0.82rem;
+}
+
+.rodape-coluna h2 {
+    margin-bottom: 13px;
+    border: 0;
+    padding: 0;
+    color: var(--color-white);
+    font-family: var(--font-display);
+    font-size: 1.1rem;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+}
+
+.rodape-nav {
+    display: grid;
+    justify-content: start;
+    gap: 9px;
+}
+
+.rodape-nav a {
+    min-height: 32px;
+    color: rgba(255, 255, 255, 0.8);
+    font-size: 0.84rem;
+    transition: color var(--transition-control);
+}
+
+.rodape-nav a:hover {
+    color: var(--color-white);
+    text-decoration: underline;
+    text-underline-offset: 4px;
+}
+
+.rodape-base {
+    display: flex;
+    justify-content: space-between;
+    gap: 20px;
+    max-width: 1180px;
+    margin: 0 auto;
+    padding-top: 18px;
+    border-top: 1px solid rgba(255, 255, 255, 0.19);
 }
 
 /* Celulares */
 
 @media (max-width: 700px) {
     .cabecalho {
-        padding: 18px 16px;
+        align-items: stretch;
+        flex-direction: column;
+        gap: 12px;
+        padding: 16px;
     }
 
-    nav {
+    .cabecalho nav {
         display: grid;
-        grid-template-columns: repeat(2, minmax(0, 1fr));
+        grid-template-columns: repeat(3, minmax(0, 1fr));
         gap: 6px;
     }
 
-    nav a {
-        padding: 8px;
+    .cabecalho nav a {
+        min-width: 0;
+        padding: 8px 5px;
+        font-size: 0.75rem;
     }
 
     .apresentacao {
-        padding: 56px 24px;
+        min-height: 640px;
+        padding: 72px 24px 86px;
     }
 
     .apresentacao h2 {
-        font-size: clamp(2.2rem, 9vw, 3rem);
+        font-size: clamp(2.8rem, 11vw, 4rem);
+    }
+
+    .hero-imagem {
+        object-position: 58% center;
+    }
+
+    .hero-contraste {
+        background:
+            linear-gradient(90deg, rgba(18, 38, 32, 0.73), rgba(18, 38, 32, 0.22)),
+            linear-gradient(0deg, rgba(18, 38, 32, 0.42), transparent 55%);
+    }
+
+    .hero-legenda {
+        right: 24px;
+        left: 24px;
+        text-align: left;
     }
 
     .secao {
@@ -1484,6 +1784,47 @@ textarea:focus {
 
     #chat {
         padding: 0;
+    }
+
+    .inspiracao-editorial {
+        align-items: flex-end;
+        min-height: 620px;
+        padding: 20px 12px;
+    }
+
+    .inspiracao-imagem {
+        object-position: 56% center;
+    }
+
+    .inspiracao-contraste {
+        background: linear-gradient(0deg, rgba(20, 43, 35, 0.6), transparent 70%);
+    }
+
+    .cartao-inspiracao {
+        width: 100%;
+        margin-top: 250px;
+    }
+
+    .aviso-cookies {
+        right: 12px;
+        bottom: 12px;
+        left: 12px;
+        width: auto;
+        padding: 20px;
+    }
+
+    .rodape-conteudo {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 28px 20px;
+    }
+
+    .rodape-marca {
+        grid-column: 1 / -1;
+    }
+
+    .rodape-base {
+        flex-direction: column;
+        gap: 8px;
     }
 }
 
@@ -1564,6 +1905,14 @@ textarea:focus {
 }
 
 @media (max-width: 360px) {
+    .aviso-cookies {
+        padding: 16px;
+    }
+
+    .aviso-cookies h2 {
+        font-size: 1.2rem;
+    }
+
     .ia-formulario {
         flex-direction: column;
     }
@@ -2122,7 +2471,7 @@ textarea:focus {
         gap: 12px;
     }
 
-    nav {
+    .cabecalho nav {
         justify-content: flex-start;
         width: 100%;
     }
