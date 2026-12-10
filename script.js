@@ -1,3 +1,52 @@
+const configuracaoSupabase = window.LA_SUPABASE_CONFIG || {};
+const chaveAnonSupabase = String(configuracaoSupabase.anonKey || "").trim();
+const supabaseConfigurado = Boolean(
+  chaveAnonSupabase &&
+  chaveAnonSupabase !== "COLE_SUA_ANON_KEY_AQUI"
+);
+
+function chaveSupabaseEhPrivada(chave) {
+  if (chave.indexOf("sb_publishable_") === 0) return false;
+  if (chave.indexOf("sb_secret_") === 0) return true;
+  const partes = chave.split(".");
+  if (partes.length !== 3) return false;
+  try {
+    const payload = JSON.parse(atob(partes[1].replace(/-/g, "+").replace(/_/g, "/")));
+    return payload.role === "service_role";
+  } catch (erro) {
+    return false;
+  }
+}
+
+let supabaseClient = null;
+let erroConfiguracaoSupabase = null;
+let estadoStatusSupabase = "";
+let usuarioSupabase = null;
+let canalRealtimeSupabase = null;
+let intervaloMapaSupabase = null;
+let listenerAuthSupabaseConfigurado = false;
+let conversasSupabase = [];
+let contatosConversasSupabase = {};
+let erroPausaLocalizacaoSupabase = false;
+let ultimaSincronizacaoLocalizacao = 0;
+let filaOperacoesLocalizacaoSupabase = Promise.resolve();
+
+if (supabaseConfigurado) {
+  if (chaveSupabaseEhPrivada(chaveAnonSupabase)) {
+    erroConfiguracaoSupabase = "Esta parece ser uma chave secreta/service_role. Use somente a chave pública sb_publishable_ ou anon; nunca exponha uma chave secreta no navegador.";
+  } else if (!window.supabase || typeof window.supabase.createClient !== "function") {
+    erroConfiguracaoSupabase = "O SDK do Supabase não carregou. Verifique a conexão com a CDN e recarregue a página.";
+  } else {
+    try {
+      supabaseClient = window.supabase.createClient(configuracaoSupabase.url, chaveAnonSupabase);
+    } catch (erro) {
+      erroConfiguracaoSupabase = "Não foi possível iniciar o Supabase: " + erro.message;
+    }
+  }
+}
+
+const usarSupabase = supabaseConfigurado;
+
 const moradoresIniciais = [
   { id: 1, nome: "Camila Torres", cidade: "Santiago", objetivo: "estudar", temas: ["estudos", "aluguel", "transporte"], bio: "Estudo intercâmbio em Santiago há 1 ano. Ajudo com dicas de metrô, bairros e universidades." },
   { id: 2, nome: "Lucas Mendes", cidade: "Lisboa", objetivo: "estudar", temas: ["aluguel", "estudos", "custo de vida"], bio: "Estudante de Engenharia em Lisboa há 2 anos. Ajudo com dicas de moradia e visto." },
@@ -11,7 +60,7 @@ const creatorsBanco = [
   { autor: "Lucas Mendes", destino: "Lisboa, Portugal", titulo: "Como evitar golpes no aluguel de quartos", resumo: "O passo a passo para validar contratos antes de transferir qualquer caução." }
 ];
 
-const viajantesMapa = [
+const viajantesMapaDemo = [
   { id: "camila-torres", nome: "Camila Torres", avatar: "👩🏻‍💻", cidade: "Santiago", pais: "Chile", paisCode: "CL", regiao: "south-america", coordenadas: [-33.4489, -70.6693], interesses: ["Estudos", "Cultura", "Trilhas"], bio: "Estudante em Santiago e guia de cafés, trilhas e vida universitária.", online: true },
   { id: "mariana-costa", nome: "Mariana Costa", avatar: "👩🏽‍🌿", cidade: "João Pessoa", pais: "Brasil", paisCode: "BR", regiao: "south-america", coordenadas: [-7.1195, -34.8450], interesses: ["Praias", "Gastronomia", "Natureza"], bio: "Trabalho remotamente perto da praia e adoro compartilhar dicas locais.", online: true },
   { id: "lucas-mendes", nome: "Lucas Mendes", avatar: "🧑🏻‍🎓", cidade: "Lisboa", pais: "Portugal", paisCode: "PT", regiao: "europe", coordenadas: [38.7223, -9.1393], interesses: ["História", "Estudos", "Gastronomia"], bio: "Estudante em Lisboa, sempre em busca de um novo miradouro.", online: false },
@@ -19,6 +68,8 @@ const viajantesMapa = [
   { id: "mei-lin", nome: "Mei Lin", avatar: "👩🏻‍🎨", cidade: "Taipei", pais: "Taiwan", paisCode: "TW", regiao: "east-asia", coordenadas: [25.0330, 121.5654], interesses: ["Arte", "Comida de rua", "Cultura"], bio: "Artista local apaixonada pelos mercados noturnos e pela cultura de Taipei.", online: true },
   { id: "aya-nakamura", nome: "Aya Nakamura", avatar: "👩🏻‍🏫", cidade: "Tóquio", pais: "Japão", paisCode: "JP", regiao: "east-asia", coordenadas: [35.6762, 139.6503], interesses: ["Design", "Culinária", "Trens"], bio: "Professora em Tóquio. Compartilho passeios tranquilos e lugares favoritos.", online: false }
 ];
+
+let viajantesMapa = usarSupabase ? [] : viajantesMapaDemo.slice();
 
 const vistasMapa = {
   all: { centro: [20, 0], zoom: 2 },
@@ -52,6 +103,9 @@ document.addEventListener("DOMContentLoaded", function () {
   configurarFormularios();
   configurarChat();
   configurarAssistenteTurismo();
+  inicializarSupabase().catch(function (erro) {
+    definirStatusSupabase("Falha ao iniciar o Supabase: " + erro.message, true);
+  });
 });
 
 function iniciarMapa() {
@@ -63,6 +117,8 @@ function iniciarMapa() {
     return;
   }
 
+  if (usuarioSupabase && usuarioSupabase.id === sessao.user.id && canalRealtimeSupabase) return;
+
   mapaDestinosLeaflet = L.map(containerMapa, {
     scrollWheelZoom: true,
     zoomControl: true
@@ -72,6 +128,19 @@ function iniciarMapa() {
     maxZoom: 19,
     attribution: "&copy; <a href=\"https://www.openstreetmap.org/copyright\">OpenStreetMap contributors</a>"
   }).addTo(mapaDestinosLeaflet);
+
+  renderizarMarcadoresMapa();
+
+  configurarFiltrosMapa();
+  renderizarViajantesMapa();
+  atualizarMarcadorUsuarioMapa();
+}
+
+function renderizarMarcadoresMapa() {
+  if (!mapaDestinosLeaflet) return;
+  marcadoresViajantesMapa.forEach(function (item) {
+    mapaDestinosLeaflet.removeLayer(item.marcador);
+  });
 
   marcadoresViajantesMapa = viajantesMapa.map(function (viajante) {
     const marcador = L.marker(viajante.coordenadas, {
@@ -84,17 +153,14 @@ function iniciarMapa() {
       const botaoConversar = evento.popup.getElement().querySelector("[data-popup-conversa]");
       if (botaoConversar) {
         botaoConversar.addEventListener("click", function () {
-          abrirConversa(viajante.nome, viajante.cidade, viajante.avatar, viajante.id);
+          abrirConversa(viajante.nome, viajante.cidade, viajante.avatar, viajante.id)
+            .catch(mostrarErroChat);
         });
       }
     });
 
     return { viajante: viajante, marcador: marcador };
   });
-
-  configurarFiltrosMapa();
-  renderizarViajantesMapa();
-  atualizarMarcadorUsuarioMapa();
 }
 
 function criarIconeViajanteMapa(viajante, proprio) {
@@ -150,7 +216,11 @@ function criarPopupUsuarioMapa(usuario) {
       '</div>' +
       '<p class="popup-viajante-bio">' + escaparHTML(usuario.profile.bio || "Seu marcador privado está ativo.") + '</p>' +
       '<p class="popup-viajante-interesses">' + interesses + '</p>' +
-      '<p class="nota-popup-privacidade">Este marcador só aparece para você neste navegador.</p>' +
+      '<p class="nota-popup-privacidade">' +
+        (usarSupabase
+          ? "Sua localização é visível somente a usuários autenticados enquanto o compartilhamento estiver ativo."
+          : "Este marcador só aparece para você neste navegador.") +
+      '</p>' +
     '</article>'
   );
 }
@@ -222,11 +292,27 @@ function renderizarViajantesMapa() {
   const quantidade = document.getElementById("quantidade-viajantes-mapa");
   if (!lista || !status || !quantidade) return;
 
+  if (usarSupabase && !usuarioSupabase) {
+    quantidade.textContent = "";
+    lista.innerHTML = '<p class="estado-lista-conversas">Entre para ver viajantes que estão compartilhando a localização.</p>';
+    status.textContent = "Os perfis e as localizações são exibidos somente para usuários autenticados.";
+    return;
+  }
+
   const visiveis = viajantesMapa.filter(viajanteCorrespondeAoFiltro);
   const botaoAtivo = document.querySelector("#filtros-mapa .filtro-mapa.ativo");
   const tituloFiltro = botaoAtivo ? botaoAtivo.textContent.trim() : "Mundo";
   quantidade.textContent = visiveis.length + (visiveis.length === 1 ? " viajante" : " viajantes");
-  status.textContent = visiveis.length + (visiveis.length === 1 ? " pessoa encontrada em " : " pessoas encontradas em ") + tituloFiltro + ".";
+  status.textContent = usarSupabase && visiveis.length === 0
+    ? "Nenhum perfil com localização ativa foi encontrado em " + tituloFiltro + "."
+    : visiveis.length + (visiveis.length === 1 ? " pessoa encontrada em " : " pessoas encontradas em ") + tituloFiltro + ".";
+
+  if (!visiveis.length) {
+    lista.innerHTML = usarSupabase
+      ? '<p class="estado-lista-conversas">Quando alguém compartilhar a localização, aparecerá aqui.</p>'
+      : "";
+    return;
+  }
 
   lista.innerHTML = visiveis.map(function (viajante) {
     const interesses = viajante.interesses.map(function (interesse) {
@@ -305,9 +391,13 @@ function atualizarMarcadorUsuarioMapa() {
   }
 
   if (status) status.textContent = "Seu marcador é privado e aparece apenas neste navegador.";
+  if (status && usarSupabase) {
+    status.textContent = "Seu marcador é exibido para usuários autenticados enquanto o compartilhamento estiver ativo.";
+  }
 }
 
 function obterTodosMoradores() {
+  if (usarSupabase) return moradoresIniciais;
   const extras = JSON.parse(localStorage.getItem("la_moradores_extras") || "[]");
   return extras.concat(moradoresIniciais);
 }
@@ -431,8 +521,57 @@ function normalizarUsuario(usuario, perfilLegado) {
 }
 
 function obterUsuarioAtivo() {
+  if (usarSupabase) return usuarioSupabase ? normalizarUsuario(usuarioSupabase) : null;
   const usuario = JSON.parse(localStorage.getItem("la_usuario") || "null");
   return usuario ? normalizarUsuario(usuario) : null;
+}
+
+function obterMetadadosPais(pais) {
+  const paisNormalizado = normalizarTextoTurismo(pais);
+  const viajante = viajantesMapaDemo.find(function (item) {
+    return normalizarTextoTurismo(item.pais) === paisNormalizado ||
+      normalizarTextoTurismo(item.paisCode) === paisNormalizado;
+  });
+  return viajante
+    ? { pais_code: viajante.paisCode, regiao: viajante.regiao }
+    : { pais_code: null, regiao: null };
+}
+
+function converterPerfilSupabaseParaUsuario(perfilRemoto, usuarioAuth) {
+  const metadata = usuarioAuth.user_metadata || {};
+  const localizacaoAtiva = perfilRemoto.compartilhando_localizacao === true;
+  return normalizarUsuario({
+    id: usuarioAuth.id,
+    email: usuarioAuth.email || "",
+    name: perfilRemoto.nome || metadata.nome || "",
+    profile: {
+      bio: perfilRemoto.bio || "",
+      currentLocation: {
+        country: perfilRemoto.pais || "",
+        city: perfilRemoto.cidade || ""
+      },
+      avatar: perfilRemoto.avatar || "🌍",
+      travelInterests: Array.isArray(perfilRemoto.interesses) ? perfilRemoto.interesses : [],
+      destination: perfilRemoto.destino || "",
+      goal: perfilRemoto.objetivo || "",
+      languages: perfilRemoto.idiomas || "",
+      role: perfilRemoto.tipo || "viajante"
+    },
+    privacy: {
+      terms: {
+        accepted: Boolean(perfilRemoto.termos_aceitos_em),
+        acceptedAt: perfilRemoto.termos_aceitos_em || null
+      },
+      locationSharing: {
+        enabled: localizacaoAtiva,
+        status: localizacaoAtiva ? "active" : "inactive",
+        latitude: localizacaoAtiva ? Number(perfilRemoto.latitude) : null,
+        longitude: localizacaoAtiva ? Number(perfilRemoto.longitude) : null,
+        accuracy: null,
+        updatedAt: localizacaoAtiva ? perfilRemoto.updated_at : null
+      }
+    }
+  });
 }
 
 function converterPerfilLegado(usuario) {
@@ -453,6 +592,11 @@ function converterPerfilLegado(usuario) {
 
 function persistirUsuario(usuario) {
   const registro = normalizarUsuario(usuario);
+  if (usarSupabase) {
+    usuarioSupabase = registro;
+    return registro;
+  }
+
   localStorage.setItem("la_usuario", JSON.stringify(registro));
   localStorage.setItem("la_perfil", JSON.stringify(converterPerfilLegado(registro)));
 
@@ -470,6 +614,7 @@ function persistirUsuario(usuario) {
 }
 
 function restaurarUsuarioAtivo() {
+  if (usarSupabase) return;
   const usuario = JSON.parse(localStorage.getItem("la_usuario") || "null");
   if (!usuario) return;
 
@@ -528,6 +673,184 @@ function configurarModalTermos() {
   });
 }
 
+function definirStatusSupabase(mensagem, erro) {
+  estadoStatusSupabase = mensagem;
+  const status = document.getElementById("status-supabase");
+  if (!status) return;
+  const modo = !usarSupabase ? "local" : (usuarioSupabase ? "nuvem-conectado" : "nuvem");
+  status.textContent = mensagem;
+  status.dataset.modo = modo;
+  status.classList.toggle("status-supabase-local", modo === "local" && !erro);
+  status.classList.toggle("status-supabase-nuvem", modo !== "local" && !erro);
+  status.classList.toggle("status-supabase-erro", Boolean(erro));
+}
+
+function mostrarErroChat(erro) {
+  const aviso = document.getElementById("aviso-chat");
+  if (aviso) aviso.textContent = "Não foi possível carregar ou enviar a mensagem: " + erro.message;
+}
+
+async function cadastrarUsuarioSupabase(email, senha, perfil, formCadastro, botaoCadastrar, mensagem) {
+  if (!supabaseClient) {
+    if (mensagem) mensagem.textContent = erroConfiguracaoSupabase || "O Supabase não está disponível.";
+    return;
+  }
+
+  const metadadosPais = obterMetadadosPais(perfil.currentLocation.country);
+  const aceiteEm = new Date().toISOString();
+  try {
+    const { data, error } = await supabaseClient.auth.signUp({
+      email: email,
+      password: senha,
+      options: {
+        data: {
+          nome: perfil.nome,
+          bio: perfil.bio,
+          pais: perfil.currentLocation.country,
+          cidade: perfil.currentLocation.city,
+          avatar: perfil.avatar,
+          interesses: perfil.travelInterests,
+          pais_code: metadadosPais.pais_code,
+          regiao: metadadosPais.regiao,
+          termos_aceitos_em: aceiteEm
+        }
+      }
+    });
+    if (error) throw error;
+
+    if (!data.user) throw new Error("O Supabase não retornou os dados da conta criada.");
+    if (Array.isArray(data.user.identities) && data.user.identities.length === 0) {
+      if (mensagem) mensagem.textContent = "Este e-mail já está cadastrado. Entre na sua conta ou use outro e-mail.";
+      return;
+    }
+
+    if (data.session) {
+      formCadastro.reset();
+      botaoCadastrar.disabled = true;
+      try {
+        await salvarPerfilInicialSupabase(data.session.user, perfil, aceiteEm);
+        await aplicarSessaoSupabase(data.session);
+      } catch (erro) {
+        if (mensagem) {
+          mensagem.textContent = "Conta criada, mas não foi possível carregar o perfil: " + erro.message;
+        }
+        definirStatusSupabase("Verifique se schema.sql foi executado e se as tabelas estão acessíveis.", true);
+        return;
+      }
+      if (mensagem) mensagem.textContent = "Conta criada e conectada com sucesso.";
+    } else {
+      formCadastro.reset();
+      botaoCadastrar.disabled = true;
+      if (mensagem) {
+        mensagem.textContent = "Conta criada. Confirme seu e-mail para entrar; o trigger do schema cria o perfil no Supabase.";
+      }
+      definirStatusSupabase("Modo nuvem: conta criada. Confirme o e-mail para entrar e sincronizar.");
+    }
+  } catch (erro) {
+    if (mensagem) mensagem.textContent = "Não foi possível criar a conta: " + erro.message;
+    definirStatusSupabase("Falha ao criar a conta no Supabase.", true);
+  }
+}
+
+async function salvarPerfilInicialSupabase(usuarioAuth, perfil, aceiteEm) {
+  if (!supabaseClient || !usuarioAuth || !usuarioAuth.id) {
+    throw new Error("A sessão necessária para salvar o perfil não está disponível.");
+  }
+  const metadadosPais = obterMetadadosPais(perfil.currentLocation.country);
+  const { error } = await supabaseClient
+    .from("profiles")
+    .upsert({
+      id: usuarioAuth.id,
+      nome: perfil.nome,
+      bio: perfil.bio,
+      pais: perfil.currentLocation.country,
+      cidade: perfil.currentLocation.city,
+      avatar: perfil.avatar || "🌍",
+      pais_code: metadadosPais.pais_code,
+      regiao: metadadosPais.regiao,
+      interesses: perfil.travelInterests,
+      termos_aceitos_em: aceiteEm,
+      destino: "",
+      objetivo: "",
+      idiomas: "",
+      tipo: "viajante",
+      compartilhando_localizacao: false,
+      latitude: null,
+      longitude: null
+    }, { onConflict: "id" })
+    .select("id")
+    .single();
+  if (error) throw error;
+}
+
+async function entrarComSupabase(email, senha, mensagem) {
+  if (!supabaseClient) {
+    if (mensagem) mensagem.textContent = erroConfiguracaoSupabase || "O Supabase não está disponível.";
+    return;
+  }
+
+  try {
+    const { data, error } = await supabaseClient.auth.signInWithPassword({
+      email: email,
+      password: senha
+    });
+    if (error) throw error;
+    try {
+      await aplicarSessaoSupabase(data.session);
+    } catch (erro) {
+      if (mensagem) mensagem.textContent = "Autenticação concluída, mas não foi possível carregar o perfil: " + erro.message;
+      definirStatusSupabase("Verifique se schema.sql foi executado e se as tabelas estão acessíveis.", true);
+      return;
+    }
+    if (mensagem) mensagem.textContent = "Login realizado. Olá, " + (usuarioSupabase.name || email) + ".";
+  } catch (erro) {
+    if (mensagem) mensagem.textContent = "Não foi possível entrar: " + erro.message;
+    definirStatusSupabase("Falha ao autenticar no Supabase.", true);
+  }
+}
+
+async function salvarPerfilNoSupabase(usuario) {
+  if (!supabaseClient || !usuarioSupabase) {
+    throw new Error("Entre na sua conta Supabase antes de salvar o perfil.");
+  }
+  const metadadosPais = obterMetadadosPais(usuario.profile.currentLocation.country);
+  const compartilhamento = usuario.privacy.locationSharing;
+  const ativo = compartilhamento.enabled &&
+    Number.isFinite(compartilhamento.latitude) &&
+    Number.isFinite(compartilhamento.longitude);
+  const payload = {
+    id: usuario.id,
+    nome: usuario.name,
+    bio: usuario.profile.bio,
+    pais: usuario.profile.currentLocation.country,
+    cidade: usuario.profile.currentLocation.city,
+    avatar: usuario.profile.avatar || "🌍",
+    pais_code: metadadosPais.pais_code,
+    regiao: metadadosPais.regiao,
+    interesses: usuario.profile.travelInterests,
+    termos_aceitos_em: usuario.privacy.terms.acceptedAt,
+    destino: usuario.profile.destination,
+    objetivo: usuario.profile.goal,
+    idiomas: usuario.profile.languages,
+    tipo: usuario.profile.role,
+    compartilhando_localizacao: ativo,
+    latitude: ativo ? compartilhamento.latitude : null,
+    longitude: ativo ? compartilhamento.longitude : null
+  };
+  const { data, error } = await supabaseClient
+    .from("profiles")
+    .update(payload)
+    .eq("id", usuario.id)
+    .select("*")
+    .single();
+  if (error) throw error;
+
+  const authUser = { id: usuario.id, email: usuario.email, user_metadata: { nome: usuario.name } };
+  const salvo = converterPerfilSupabaseParaUsuario(data, authUser);
+  usuarioSupabase = salvo;
+  return salvo;
+}
+
 function configurarFormularios() {
   const formBusca = document.getElementById("form-busca");
   if (formBusca) {
@@ -546,12 +869,25 @@ function configurarFormularios() {
   const aceiteCadastro = document.getElementById("aceita-termos-cadastro");
   const botaoCadastrar = document.getElementById("botao-cadastrar");
   const mensagemCadastro = document.getElementById("mensagem-cadastro");
+  const statusTermosCadastro = document.getElementById("status-termos-cadastro");
   if (formCadastro && aceiteCadastro && botaoCadastrar) {
-    aceiteCadastro.addEventListener("change", function () {
+    const atualizarStatusTermos = function () {
       botaoCadastrar.disabled = !aceiteCadastro.checked;
+      if (statusTermosCadastro) {
+        statusTermosCadastro.textContent = aceiteCadastro.checked
+          ? "Termos aceitos. O cadastro pode ser enviado."
+          : "Aceite os termos para habilitar o botão de cadastro.";
+      }
+    };
+    aceiteCadastro.addEventListener("change", function () {
+      atualizarStatusTermos();
     });
+    formCadastro.addEventListener("reset", function () {
+      window.setTimeout(atualizarStatusTermos, 0);
+    });
+    atualizarStatusTermos();
 
-    formCadastro.addEventListener("submit", function (e) {
+    formCadastro.addEventListener("submit", async function (e) {
       e.preventDefault();
       if (!aceiteCadastro.checked) {
         if (mensagemCadastro) mensagemCadastro.textContent = "Aceite os termos para criar sua conta.";
@@ -561,6 +897,12 @@ function configurarFormularios() {
       const nome = document.getElementById("nome-cadastro").value.trim();
       const email = document.getElementById("email-cadastro").value.trim().toLowerCase();
       const senha = document.getElementById("senha-cadastro").value;
+      const perfil = criarPerfilLegadoDoFormulario(formCadastro, "interesse-cadastro", nome);
+      if (usarSupabase) {
+        await cadastrarUsuarioSupabase(email, senha, perfil, formCadastro, botaoCadastrar, mensagemCadastro);
+        return;
+      }
+
       const contas = JSON.parse(localStorage.getItem("la_contas") || "[]");
       const emailExistente = contas.some(function (conta) {
         return conta.email && conta.email.toLowerCase() === email;
@@ -570,7 +912,6 @@ function configurarFormularios() {
         return;
       }
 
-      const perfil = criarPerfilLegadoDoFormulario(formCadastro, "interesse-cadastro", nome);
       const agora = new Date().toISOString();
       const usuario = normalizarUsuario({
         schemaVersion: 1,
@@ -599,11 +940,17 @@ function configurarFormularios() {
 
   const formLogin = document.getElementById("form-login");
   if (formLogin) {
-    formLogin.addEventListener("submit", function (e) {
+    formLogin.addEventListener("submit", async function (e) {
       e.preventDefault();
       const email = document.getElementById("email-login").value.trim().toLowerCase();
       const senha = document.getElementById("senha-login").value;
       const mensagem = document.getElementById("mensagem-login");
+      if (usarSupabase) {
+        await entrarComSupabase(email, senha, mensagem);
+        if (usuarioSupabase) formLogin.reset();
+        return;
+      }
+
       const contas = JSON.parse(localStorage.getItem("la_contas") || "[]");
       const contaEncontrada = contas.find(function (conta) {
         return conta.email && conta.email.toLowerCase() === email && conta.senha === senha;
@@ -631,7 +978,7 @@ function configurarFormularios() {
   const formPerfil = document.getElementById("form-perfil");
   const aceitePerfil = document.getElementById("aceita-termos-perfil");
   if (formPerfil && aceitePerfil) {
-    formPerfil.addEventListener("submit", function (e) {
+    formPerfil.addEventListener("submit", async function (e) {
       e.preventDefault();
       if (!aceitePerfil.checked) {
         const mensagem = document.getElementById("mensagem-perfil");
@@ -647,12 +994,29 @@ function configurarFormularios() {
       perfil.role = document.getElementById("tipo-perfil").value;
 
       const usuario = obterUsuarioAtivo();
+      if (usarSupabase && !usuario) {
+        const mensagem = document.getElementById("mensagem-perfil");
+        if (mensagem) mensagem.textContent = "Entre na sua conta para salvar alterações no perfil.";
+        return;
+      }
       if (usuario) {
         usuario.name = nome;
         usuario.profile = perfil;
         usuario.privacy.terms.accepted = true;
         usuario.privacy.terms.acceptedAt = usuario.privacy.terms.acceptedAt || new Date().toISOString();
-        persistirUsuario(usuario);
+        if (usarSupabase) {
+          try {
+            const salvo = await salvarPerfilNoSupabase(usuario);
+            persistirUsuario(salvo);
+          } catch (erro) {
+            const mensagem = document.getElementById("mensagem-perfil");
+            if (mensagem) mensagem.textContent = "Não foi possível salvar o perfil: " + erro.message;
+            definirStatusSupabase("Falha ao sincronizar o perfil.", true);
+            return;
+          }
+        } else {
+          persistirUsuario(usuario);
+        }
         atualizarStatusConta();
       } else {
         localStorage.setItem("la_perfil", JSON.stringify({
@@ -671,7 +1035,7 @@ function configurarFormularios() {
         }));
       }
 
-      if (perfil.role === "morador" && perfil.currentLocation.city) {
+      if (!usarSupabase && perfil.role === "morador" && perfil.currentLocation.city) {
         const cidade = perfil.currentLocation.city;
         const extras = JSON.parse(localStorage.getItem("la_moradores_extras") || "[]")
           .filter(function (morador) { return morador.nome !== nome; });
@@ -696,8 +1060,10 @@ function configurarFormularios() {
   if (botaoLocalizacao) {
     botaoLocalizacao.addEventListener("click", function () {
       const usuario = obterUsuarioAtivo();
-      if (usuario && usuario.privacy.locationSharing.enabled) {
-        pausarCompartilhamentoLocalizacao();
+      if (usuario && (usuario.privacy.locationSharing.enabled || erroPausaLocalizacaoSupabase)) {
+        pausarCompartilhamentoLocalizacao().catch(function (erro) {
+          document.getElementById("status-localizacao").textContent = "Não foi possível pausar o compartilhamento: " + erro.message;
+        });
       } else {
         iniciarCompartilhamentoLocalizacao();
       }
@@ -706,8 +1072,27 @@ function configurarFormularios() {
 
   const botaoSair = document.getElementById("botao-sair");
   if (botaoSair) {
-    botaoSair.addEventListener("click", function () {
-      pausarCompartilhamentoLocalizacao();
+    botaoSair.addEventListener("click", async function () {
+      const pausaConcluida = await pausarCompartilhamentoLocalizacao();
+      if (usarSupabase && !pausaConcluida) return;
+      if (usarSupabase && supabaseClient) {
+        try {
+          const { error } = await supabaseClient.auth.signOut();
+          if (error) throw error;
+        } catch (erro) {
+          definirStatusSupabase("Não foi possível encerrar a sessão: " + erro.message, true);
+          return;
+        }
+        usuarioSupabase = null;
+        conversasSupabase = [];
+        contatosConversasSupabase = {};
+        renderizarViajantesMapa();
+        renderizarListaConversas();
+        atualizarStatusConta();
+        renderizarConexoes();
+        definirStatusSupabase("Sessão encerrada.");
+        return;
+      }
       localStorage.removeItem("la_usuario");
       atualizarStatusConta();
       renderizarConexoes();
@@ -726,7 +1111,7 @@ function configurarFormularios() {
 
 function carregarPerfilSalvo() {
   const usuario = obterUsuarioAtivo();
-  const perfilLegado = JSON.parse(localStorage.getItem("la_perfil") || "null");
+  const perfilLegado = usarSupabase ? null : JSON.parse(localStorage.getItem("la_perfil") || "null");
   const perfil = usuario ? usuario.profile : normalizarUsuario({}, perfilLegado).profile;
   const nome = usuario ? usuario.name : (perfilLegado && perfilLegado.nome) || "";
 
@@ -756,8 +1141,13 @@ function textoStatusLocalizacao(usuario) {
   if (compartilhamento.status === "requesting") {
     return "Aguardando a permissão de localização do navegador...";
   }
+  if (compartilhamento.status === "syncing") {
+    return "Localização recebida. Sincronizando com o Supabase...";
+  }
   if (compartilhamento.status === "active" && compartilhamento.enabled) {
-    return "Localização ativa. As coordenadas estão salvas somente neste dispositivo.";
+    return usarSupabase
+      ? "Localização ativa e sincronizada. Usuários autenticados podem vê-la enquanto o compartilhamento estiver ligado."
+      : "Localização ativa. As coordenadas estão salvas somente neste dispositivo.";
   }
   if (compartilhamento.status === "denied") {
     return "Permissão recusada. Você pode permitir o acesso nas configurações do navegador e tentar novamente.";
@@ -772,7 +1162,9 @@ function textoStatusLocalizacao(usuario) {
     return "O navegador não conseguiu iniciar a localização. Tente novamente.";
   }
   if (compartilhamento.status === "paused") {
-    return "Compartilhamento pausado. As coordenadas salvas foram apagadas.";
+    return usarSupabase
+      ? "Compartilhamento pausado. As coordenadas foram removidas do perfil na nuvem."
+      : "Compartilhamento pausado. As coordenadas salvas foram apagadas.";
   }
   return "Compartilhamento desativado.";
 }
@@ -794,7 +1186,7 @@ function atualizarStatusConta() {
     return;
   }
 
-  statusEl.textContent = "Perfil ativo";
+  statusEl.textContent = usarSupabase ? "Perfil conectado ao Supabase" : "Perfil ativo";
   cartaoPerfil.hidden = false;
   botaoSair.hidden = false;
   document.getElementById("avatar-perfil-ativo").textContent = usuario.profile.avatar || "🌍";
@@ -814,7 +1206,261 @@ function atualizarStatusConta() {
   botaoLocalizacao.textContent = usuario.privacy.locationSharing.enabled
     ? "Pausar compartilhamento"
     : "Compartilhar minha localização em tempo real";
+  if (erroPausaLocalizacaoSupabase) botaoLocalizacao.textContent = "Tentar concluir pausa";
   atualizarMarcadorUsuarioMapa();
+}
+
+function atualizarConversasSupabase() {
+  if (!supabaseClient || !usuarioSupabase) {
+    conversasSupabase = [];
+    contatosConversasSupabase = {};
+    renderizarListaConversas();
+    return Promise.resolve();
+  }
+
+  return supabaseClient
+    .from("messages")
+    .select("id,sender_id,receiver_id,content,created_at")
+    .or("sender_id.eq." + usuarioSupabase.id + ",receiver_id.eq." + usuarioSupabase.id)
+    .order("created_at", { ascending: false })
+    .limit(500)
+    .then(async function (resultado) {
+      if (resultado.error) throw resultado.error;
+      const contatos = new Map();
+      resultado.data.forEach(function (mensagem) {
+        const idContato = mensagem.sender_id === usuarioSupabase.id
+          ? mensagem.receiver_id
+          : mensagem.sender_id;
+        if (!contatos.has(idContato)) contatos.set(idContato, mensagem);
+      });
+
+      const ids = Array.from(contatos.keys());
+      if (!ids.length) {
+        conversasSupabase = [];
+        contatosConversasSupabase = {};
+        renderizarListaConversas();
+        return;
+      }
+
+      const respostaPerfis = await supabaseClient
+        .from("profiles")
+        .select("id,nome,cidade,avatar")
+        .in("id", ids);
+      if (respostaPerfis.error) throw respostaPerfis.error;
+
+      const perfis = {};
+      respostaPerfis.data.forEach(function (perfil) { perfis[perfil.id] = perfil; });
+      contatosConversasSupabase = {};
+      conversasSupabase = ids.map(function (id) {
+        const perfil = perfis[id] || {};
+        const ultimaMensagem = contatos.get(id);
+        const contato = {
+          id: id,
+          nome: perfil.nome || "Viajante",
+          cidade: perfil.cidade || "",
+          avatar: perfil.avatar || "🌍",
+          ultimaMensagem: ultimaMensagem.content,
+          updatedAt: ultimaMensagem.created_at
+        };
+        contatosConversasSupabase[id] = contato;
+        return contato;
+      }).sort(function (a, b) {
+        return new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime();
+      });
+      renderizarListaConversas();
+    });
+}
+
+async function atualizarViajantesSupabase() {
+  if (!usarSupabase || !usuarioSupabase || !supabaseClient) {
+    viajantesMapa = [];
+    renderizarMarcadoresMapa();
+    renderizarViajantesMapa();
+    return;
+  }
+
+  const desde = new Date(Date.now() - 2 * 60 * 1000).toISOString();
+  const { data, error } = await supabaseClient
+    .from("profiles")
+    .select("id,nome,bio,pais,cidade,avatar,latitude,longitude,compartilhando_localizacao,pais_code,regiao,interesses,updated_at")
+    .eq("compartilhando_localizacao", true)
+    .not("latitude", "is", null)
+    .not("longitude", "is", null)
+    .gte("updated_at", desde)
+    .limit(500);
+  if (error) throw error;
+
+  viajantesMapa = data
+    .filter(function (perfil) {
+      return perfil.id !== usuarioSupabase.id &&
+        Number.isFinite(Number(perfil.latitude)) &&
+        Number.isFinite(Number(perfil.longitude));
+    })
+    .map(function (perfil) {
+      return {
+        id: perfil.id,
+        nome: perfil.nome,
+        bio: perfil.bio || "",
+        pais: perfil.pais,
+        cidade: perfil.cidade,
+        avatar: perfil.avatar || "🌍",
+        paisCode: perfil.pais_code,
+        regiao: perfil.regiao,
+        interesses: Array.isArray(perfil.interesses) ? perfil.interesses : [],
+        coordenadas: [Number(perfil.latitude), Number(perfil.longitude)],
+        online: Date.now() - new Date(perfil.updated_at).getTime() < 5 * 60 * 1000
+      };
+    });
+  renderizarMarcadoresMapa();
+  renderizarViajantesMapa();
+}
+
+function tratarEventoRealtimeSupabase(payload) {
+  if (payload.table === "profiles") {
+    atualizarViajantesSupabase().catch(function (erro) {
+      definirStatusSupabase("Não foi possível atualizar o mapa: " + erro.message, true);
+    });
+    return;
+  }
+  atualizarConversasSupabase().catch(function (erro) {
+    definirStatusSupabase("Não foi possível atualizar as conversas: " + erro.message, true);
+  });
+  const registro = payload.new || payload.old || {};
+  const interlocutor = registro.sender_id === (usuarioSupabase && usuarioSupabase.id)
+    ? registro.receiver_id
+    : registro.sender_id;
+  if (conversaAtivaId && interlocutor === conversaAtivaId) {
+    renderizarMensagensSupabase(conversaAtivaId).catch(mostrarErroChat);
+  }
+}
+
+function configurarRealtimeSupabase() {
+  if (!supabaseClient || !usuarioSupabase) return;
+  if (canalRealtimeSupabase) {
+    supabaseClient.removeChannel(canalRealtimeSupabase).catch(function (erro) {
+      definirStatusSupabase("Não foi possível substituir a conexão em tempo real: " + erro.message, true);
+    });
+  }
+  canalRealtimeSupabase = supabaseClient
+    .channel("la-live-" + usuarioSupabase.id)
+    .on("postgres_changes", { event: "*", schema: "public", table: "profiles" }, tratarEventoRealtimeSupabase)
+    .on("postgres_changes", { event: "*", schema: "public", table: "messages" }, tratarEventoRealtimeSupabase)
+    .subscribe(function (status) {
+      if (status === "CHANNEL_ERROR" || status === "TIMED_OUT") {
+        definirStatusSupabase("A conexão em tempo real falhou. O mapa e o chat ainda podem ser atualizados manualmente.", true);
+      }
+    });
+
+  if (intervaloMapaSupabase !== null) window.clearInterval(intervaloMapaSupabase);
+  intervaloMapaSupabase = window.setInterval(function () {
+    atualizarViajantesSupabase().catch(function (erro) {
+      definirStatusSupabase("Não foi possível atualizar o mapa: " + erro.message, true);
+    });
+  }, 45000);
+}
+
+async function aplicarSessaoSupabase(sessao) {
+  if (!sessao || !sessao.user) {
+    usuarioSupabase = null;
+    conversasSupabase = [];
+    contatosConversasSupabase = {};
+    viajantesMapa = [];
+    if (canalRealtimeSupabase && supabaseClient) {
+      await supabaseClient.removeChannel(canalRealtimeSupabase);
+      canalRealtimeSupabase = null;
+    }
+    if (intervaloMapaSupabase !== null) {
+      window.clearInterval(intervaloMapaSupabase);
+      intervaloMapaSupabase = null;
+    }
+    carregarPerfilSalvo();
+    atualizarStatusConta();
+    renderizarConexoes();
+    renderizarMarcadoresMapa();
+    renderizarViajantesMapa();
+    renderizarListaConversas();
+    const origemArquivo = window.location.protocol === "file:";
+    definirStatusSupabase(origemArquivo
+      ? "Modo nuvem configurado, mas o site está aberto via file://. Sirva-o por localhost ou HTTPS para conectar ao Supabase."
+      : "Modo nuvem configurado. Entre ou crie uma conta para sincronizar seus dados.");
+    return;
+  }
+
+  const { data, error } = await supabaseClient
+    .from("profiles")
+    .select("*")
+    .eq("id", sessao.user.id)
+    .maybeSingle();
+  if (error) throw error;
+  if (!data) throw new Error("Perfil não encontrado. Execute o arquivo schema.sql no SQL Editor do Supabase.");
+
+  if (data.compartilhando_localizacao) {
+    const { error: pauseError } = await supabaseClient
+      .from("profiles")
+      .update({ compartilhando_localizacao: false, latitude: null, longitude: null })
+      .eq("id", sessao.user.id);
+    if (pauseError) throw pauseError;
+    data.compartilhando_localizacao = false;
+    data.latitude = null;
+    data.longitude = null;
+  }
+
+  usuarioSupabase = converterPerfilSupabaseParaUsuario(data, sessao.user);
+  erroPausaLocalizacaoSupabase = false;
+  carregarPerfilSalvo();
+  atualizarStatusConta();
+  renderizarConexoes();
+  definirStatusSupabase("Modo nuvem conectado. Perfil, mapa e conversas sincronizados.");
+  configurarRealtimeSupabase();
+
+  const resultados = await Promise.allSettled([
+    atualizarViajantesSupabase(),
+    atualizarConversasSupabase()
+  ]);
+  const falhas = resultados.filter(function (resultado) { return resultado.status === "rejected"; });
+  if (falhas.length) {
+    definirStatusSupabase("Conectado, mas houve falha ao carregar dados: " + falhas[0].reason.message, true);
+  }
+}
+
+async function inicializarSupabase() {
+  if (!usarSupabase) {
+    definirStatusSupabase("Modo local. Nenhuma chave pública configurada; os dados ficam neste navegador.");
+    return;
+  }
+  if (erroConfiguracaoSupabase) {
+    definirStatusSupabase(erroConfiguracaoSupabase, true);
+    return;
+  }
+  if (!supabaseClient) {
+    definirStatusSupabase("O cliente Supabase não foi iniciado.", true);
+    return;
+  }
+
+  definirStatusSupabase("Conectando ao Supabase...");
+  if (!listenerAuthSupabaseConfigurado) {
+    supabaseClient.auth.onAuthStateChange(function (evento, sessao) {
+      if (evento === "INITIAL_SESSION") return;
+      if (evento === "SIGNED_OUT") {
+        window.setTimeout(function () {
+          aplicarSessaoSupabase(null).catch(function (erro) {
+            definirStatusSupabase("Não foi possível atualizar a sessão: " + erro.message, true);
+          });
+        }, 0);
+      } else if (evento === "SIGNED_IN" && sessao && (!usuarioSupabase || usuarioSupabase.id !== sessao.user.id)) {
+        window.setTimeout(function () {
+          aplicarSessaoSupabase(sessao).catch(function (erro) {
+            definirStatusSupabase("Não foi possível carregar o perfil: " + erro.message, true);
+          });
+        }, 0);
+      }
+    });
+    listenerAuthSupabaseConfigurado = true;
+  }
+
+  const { data, error } = await supabaseClient.auth.getSession();
+  if (error) throw error;
+  await aplicarSessaoSupabase(data.session);
 }
 
 function criarEstadoLocalizacao(status) {
@@ -853,17 +1499,20 @@ function iniciarCompartilhamentoLocalizacao() {
     accuracy: null,
     updatedAt: null
   };
+  ultimaSincronizacaoLocalizacao = 0;
   persistirUsuario(usuario);
   atualizarStatusConta();
 
   try {
     watcherLocalizacao = navigator.geolocation.watchPosition(
       function (posicao) {
+        const agora = Date.now();
+        if (usarSupabase && agora - ultimaSincronizacaoLocalizacao < 15000) return;
         const usuarioAtual = obterUsuarioAtivo();
         if (!usuarioAtual || !usuarioAtual.privacy.locationSharing.enabled) return;
         usuarioAtual.privacy.locationSharing = {
           enabled: true,
-          status: "active",
+          status: usarSupabase ? "syncing" : "active",
           latitude: posicao.coords.latitude,
           longitude: posicao.coords.longitude,
           accuracy: posicao.coords.accuracy,
@@ -871,8 +1520,30 @@ function iniciarCompartilhamentoLocalizacao() {
         };
         persistirUsuario(usuarioAtual);
         atualizarStatusConta();
+        if (usarSupabase) {
+          ultimaSincronizacaoLocalizacao = agora;
+          sincronizarLocalizacaoSupabase(usuarioAtual).catch(async function (erro) {
+            if (watcherLocalizacao !== null && navigator.geolocation) {
+              navigator.geolocation.clearWatch(watcherLocalizacao);
+            }
+            watcherLocalizacao = null;
+            usuarioAtual.privacy.locationSharing = criarEstadoLocalizacao("error");
+            persistirUsuario(usuarioAtual);
+            erroPausaLocalizacaoSupabase = true;
+            try {
+              await removerLocalizacaoSupabase(usuarioAtual.id);
+              erroPausaLocalizacaoSupabase = false;
+            } catch (erroLimpeza) {
+              definirStatusSupabase("Falha ao sincronizar localização e ao removê-la: " + erro.message + " " + erroLimpeza.message, true);
+            }
+            atualizarStatusConta();
+            document.getElementById("status-localizacao").textContent =
+              "Não foi possível sincronizar a localização. " + erro.message +
+              (erroPausaLocalizacaoSupabase ? " Tente novamente pausar o compartilhamento." : "");
+          });
+        }
       },
-      function (erro) {
+      async function (erro) {
         const usuarioAtual = obterUsuarioAtivo();
         if (!usuarioAtual || !usuarioAtual.privacy.locationSharing.enabled) return;
         watcherLocalizacao = null;
@@ -881,6 +1552,15 @@ function iniciarCompartilhamentoLocalizacao() {
           : (erro.code === 2 ? "unavailable" : (erro.code === 3 ? "timeout" : "error"));
         usuarioAtual.privacy.locationSharing = criarEstadoLocalizacao(estado);
         persistirUsuario(usuarioAtual);
+        if (usarSupabase) {
+          try {
+            await removerLocalizacaoSupabase(usuarioAtual.id);
+            erroPausaLocalizacaoSupabase = false;
+          } catch (erroLimpeza) {
+            erroPausaLocalizacaoSupabase = true;
+            definirStatusSupabase("Não foi possível remover a localização da nuvem: " + erroLimpeza.message, true);
+          }
+        }
         atualizarStatusConta();
       },
       { enableHighAccuracy: true, maximumAge: 0, timeout: 15000 }
@@ -895,17 +1575,89 @@ function iniciarCompartilhamentoLocalizacao() {
   }
 }
 
-function pausarCompartilhamentoLocalizacao() {
+async function sincronizarLocalizacaoSupabase(usuario) {
+  const localizacao = usuario.privacy.locationSharing;
+  await enfileirarOperacaoLocalizacaoSupabase(async function () {
+    const { data, error } = await supabaseClient
+      .from("profiles")
+      .update({
+        compartilhando_localizacao: true,
+        latitude: localizacao.latitude,
+        longitude: localizacao.longitude
+      })
+      .eq("id", usuario.id)
+      .select("id")
+      .single();
+    if (error) throw error;
+    if (!data) throw new Error("O Supabase não confirmou a atualização da localização.");
+  });
+  const usuarioAtual = obterUsuarioAtivo();
+  if (!usuarioAtual || !usuarioAtual.privacy.locationSharing.enabled) return;
+  usuarioAtual.privacy.locationSharing.status = "active";
+  persistirUsuario(usuarioAtual);
+  erroPausaLocalizacaoSupabase = false;
+  definirStatusSupabase("Localização sincronizada. Apenas usuários autenticados podem vê-la enquanto ativa.");
+  atualizarStatusConta();
+  await atualizarViajantesSupabase();
+}
+
+function enfileirarOperacaoLocalizacaoSupabase(operacao) {
+  const atual = filaOperacoesLocalizacaoSupabase.then(operacao, operacao);
+  filaOperacoesLocalizacaoSupabase = atual.then(function () {}, function () {});
+  return atual;
+}
+
+async function removerLocalizacaoSupabase(id) {
+  if (!supabaseClient || !id) return;
+  await enfileirarOperacaoLocalizacaoSupabase(async function () {
+    const { data, error } = await supabaseClient
+      .from("profiles")
+      .update({
+        compartilhando_localizacao: false,
+        latitude: null,
+        longitude: null
+      })
+      .eq("id", id)
+      .select("id")
+      .single();
+    if (error) throw error;
+    if (!data) throw new Error("O Supabase não confirmou a remoção das coordenadas.");
+  });
+}
+
+async function pausarCompartilhamentoLocalizacao() {
   if (watcherLocalizacao !== null && navigator.geolocation) {
     navigator.geolocation.clearWatch(watcherLocalizacao);
   }
   watcherLocalizacao = null;
+  ultimaSincronizacaoLocalizacao = 0;
 
   const usuario = obterUsuarioAtivo();
-  if (!usuario) return;
+  if (!usuario) return true;
+  const precisaPausarNoSupabase =
+    usuario.privacy.locationSharing.enabled ||
+    usuario.privacy.locationSharing.status === "syncing" ||
+    erroPausaLocalizacaoSupabase;
   usuario.privacy.locationSharing = criarEstadoLocalizacao("paused");
   persistirUsuario(usuario);
   atualizarStatusConta();
+  if (!usarSupabase) return true;
+  if (!precisaPausarNoSupabase) return true;
+
+  try {
+    await removerLocalizacaoSupabase(usuario.id);
+    erroPausaLocalizacaoSupabase = false;
+    atualizarStatusConta();
+    return true;
+  } catch (erro) {
+    erroPausaLocalizacaoSupabase = true;
+    atualizarStatusConta();
+    document.getElementById("status-localizacao").textContent =
+      "Compartilhamento pausado neste dispositivo, mas não foi possível remover as coordenadas da nuvem: " +
+      erro.message + " Tente novamente quando a conexão voltar.";
+    definirStatusSupabase("Não foi possível confirmar a pausa da localização no Supabase.", true);
+    return false;
+  }
 }
 function solicitarConexao(nome, cidade) {
 const conexoes = JSON.parse(localStorage.getItem("la_conexoes") || "[]");
@@ -919,6 +1671,12 @@ alert("Conexão confirmada com " + nome + " (" + cidade + ")! Role até Minhas c
 function renderizarConexoes() {
 const listaDiv = document.getElementById("lista-conexoes");
 if (!listaDiv) return;
+if (usarSupabase) {
+listaDiv.textContent = usuarioSupabase
+  ? "No modo conectado, abra o mapa e inicie uma conversa com um perfil que esteja compartilhando a localização."
+  : "Entre para conversar com viajantes pelo mapa.";
+return;
+}
 const conexoes = JSON.parse(localStorage.getItem("la_conexoes") || "[]");
 if (conexoes.length === 0) {
 listaDiv.innerHTML = "Nenhuma solicitação enviada ainda. Clique em Conectar em algum morador acima.";
@@ -963,6 +1721,11 @@ function renderizarListaConversas() {
   const busca = document.getElementById("buscar-conversa");
   if (!lista) return;
 
+  if (usarSupabase) {
+    renderizarListaConversasSupabase();
+    return;
+  }
+
   const dados = obterArmazenamentoConversasMapa();
   const consulta = normalizarTextoTurismo(busca ? busca.value.trim() : "");
   const conversas = Object.keys(dados.conversations).map(function (id) {
@@ -1006,6 +1769,48 @@ function renderizarListaConversas() {
   }).join("");
 }
 
+function renderizarListaConversasSupabase() {
+  const lista = document.getElementById("lista-conversas");
+  const busca = document.getElementById("buscar-conversa");
+  if (!lista) return;
+  if (!usuarioSupabase) {
+    lista.innerHTML = '<p class="estado-lista-conversas">Entre para carregar suas conversas do Supabase.</p>';
+    return;
+  }
+
+  const consulta = normalizarTextoTurismo(busca ? busca.value.trim() : "");
+  const conversas = conversasSupabase.filter(function (conversa) {
+    return !consulta || normalizarTextoTurismo(conversa.nome + " " + conversa.cidade).includes(consulta);
+  });
+  if (!conversas.length) {
+    lista.innerHTML = consulta
+      ? '<p class="estado-lista-conversas">Nenhuma conversa corresponde à busca.</p>'
+      : '<p class="estado-lista-conversas">Inicie uma conversa pelo marcador de um viajante no mapa.</p>';
+    return;
+  }
+
+  lista.innerHTML = conversas.map(function (conversa) {
+    const resumo = conversa.ultimaMensagem.length > 44
+      ? conversa.ultimaMensagem.slice(0, 41) + "…"
+      : conversa.ultimaMensagem;
+    const ativo = conversa.id === conversaAtivaId;
+    return (
+      '<button type="button" class="linha-conversa' + (ativo ? " ativo" : "") + '"' +
+        ' data-id-conversa="' + escaparHTML(conversa.id) + '"' +
+        ' aria-current="' + (ativo ? "true" : "false") + '">' +
+        '<span class="avatar-conversa" aria-hidden="true">' + escaparHTML(conversa.avatar) + '</span>' +
+        '<span class="resumo-conversa">' +
+          '<strong>' + escaparHTML(conversa.nome) + '</strong>' +
+          '<span>' + escaparHTML(resumo) + '</span>' +
+        '</span>' +
+        '<time datetime="' + escaparHTML(conversa.updatedAt) + '">' +
+          escaparHTML(formatarDataHoraChat(conversa.updatedAt)) +
+        '</time>' +
+      '</button>'
+    );
+  }).join("");
+}
+
 function renderizarMensagensConversa(id) {
   const lista = document.getElementById("lista-mensagens");
   if (!lista) return;
@@ -1037,10 +1842,84 @@ function renderizarMensagensConversa(id) {
   lista.scrollTop = lista.scrollHeight;
 }
 
-function abrirConversa(nome, cidade, avatar, id) {
+async function renderizarMensagensSupabase(id) {
+  const lista = document.getElementById("lista-mensagens");
+  if (!lista || !usuarioSupabase || !supabaseClient) return;
+  const { data, error } = await supabaseClient
+    .from("messages")
+    .select("id,sender_id,receiver_id,content,created_at")
+    .or("sender_id.eq." + usuarioSupabase.id + ",receiver_id.eq." + usuarioSupabase.id)
+    .order("created_at", { ascending: false })
+    .limit(500);
+  if (error) throw error;
+
+  const mensagens = data.filter(function (mensagem) {
+    return (
+      (mensagem.sender_id === usuarioSupabase.id && mensagem.receiver_id === id) ||
+      (mensagem.sender_id === id && mensagem.receiver_id === usuarioSupabase.id)
+    );
+  }).reverse();
+  lista.textContent = "";
+  if (!mensagens.length) {
+    const vazio = document.createElement("p");
+    vazio.className = "estado-conversa";
+    vazio.textContent = "Ainda não há mensagens. Escreva para iniciar a conversa.";
+    lista.appendChild(vazio);
+    return;
+  }
+
+  mensagens.forEach(function (mensagem) {
+    const item = document.createElement("article");
+    item.className = "mensagem-chat " +
+      (mensagem.sender_id === usuarioSupabase.id ? "mensagem-minha" : "mensagem-recebida");
+    const texto = document.createElement("p");
+    texto.textContent = mensagem.content;
+    const horario = document.createElement("time");
+    horario.dateTime = mensagem.created_at;
+    horario.textContent = (mensagem.sender_id === usuarioSupabase.id ? "Você · " : "") +
+      formatarDataHoraChat(mensagem.created_at);
+    item.appendChild(texto);
+    item.appendChild(horario);
+    lista.appendChild(item);
+  });
+  lista.scrollTop = lista.scrollHeight;
+}
+
+async function abrirConversa(nome, cidade, avatar, id) {
   const viajante = viajantesMapa.find(function (item) {
     return item.id === id || (item.nome === nome && item.cidade === cidade);
   });
+  if (usarSupabase) {
+    if (!usuarioSupabase || !supabaseClient) throw new Error("Entre para iniciar uma conversa.");
+    let contato = viajante || contatosConversasSupabase[id];
+    if (!contato) {
+      const { data, error } = await supabaseClient
+        .from("profiles")
+        .select("id,nome,cidade,avatar")
+        .eq("id", id)
+        .single();
+      if (error) throw error;
+      contato = {
+        id: data.id,
+        nome: data.nome,
+        cidade: data.cidade,
+        avatar: data.avatar || "🌍"
+      };
+    }
+    conversaAtivaId = contato.id;
+    document.getElementById("estado-chat-vazio").hidden = true;
+    document.getElementById("chat").hidden = false;
+    document.getElementById("titulo-chat").textContent = "Conversando com " + contato.nome;
+    document.getElementById("avatar-chat").textContent = contato.avatar || avatar || "🌍";
+    document.getElementById("aviso-chat").textContent =
+      "Mensagens sincronizadas com o Supabase e visíveis aos participantes da conversa.";
+    await renderizarMensagensSupabase(contato.id);
+    renderizarListaConversas();
+    document.getElementById("chat").scrollIntoView({ behavior: "smooth", block: "start" });
+    document.getElementById("texto-mensagem").focus();
+    return;
+  }
+
   if (!viajante) return;
 
   const dados = obterArmazenamentoConversasMapa();
@@ -1078,6 +1957,25 @@ function abrirConversa(nome, cidade, avatar, id) {
   document.getElementById("texto-mensagem").focus();
 }
 
+async function enviarMensagemSupabase(texto) {
+  if (!usuarioSupabase || !supabaseClient || !conversaAtivaId) {
+    throw new Error("Entre e abra uma conversa antes de enviar mensagens.");
+  }
+  const { error } = await supabaseClient.from("messages").insert({
+    sender_id: usuarioSupabase.id,
+    receiver_id: conversaAtivaId,
+    content: texto
+  });
+  if (error) throw error;
+  document.getElementById("texto-mensagem").value = "";
+  document.getElementById("aviso-chat").textContent = "Mensagem enviada e sincronizada.";
+  await Promise.all([
+    renderizarMensagensSupabase(conversaAtivaId),
+    atualizarConversasSupabase()
+  ]);
+  document.getElementById("texto-mensagem").focus();
+}
+
 function configurarChat() {
   const lista = document.getElementById("lista-conversas");
   const busca = document.getElementById("buscar-conversa");
@@ -1090,6 +1988,14 @@ function configurarChat() {
     lista.addEventListener("click", function (evento) {
       const botao = evento.target.closest("[data-id-conversa]");
       if (!botao || !lista.contains(botao)) return;
+      if (usarSupabase) {
+        const contato = contatosConversasSupabase[botao.dataset.idConversa];
+        if (contato) {
+          abrirConversa(contato.nome, contato.cidade, contato.avatar, contato.id)
+            .catch(mostrarErroChat);
+        }
+        return;
+      }
       const dados = obterArmazenamentoConversasMapa();
       const conversa = dados.conversations[botao.dataset.idConversa];
       if (conversa) {
@@ -1099,7 +2005,16 @@ function configurarChat() {
   }
 
   if (busca) busca.addEventListener("input", renderizarListaConversas);
-  if (botaoAtualizar) botaoAtualizar.addEventListener("click", renderizarListaConversas);
+  if (botaoAtualizar) {
+    botaoAtualizar.addEventListener("click", function () {
+      if (usarSupabase) {
+        Promise.all([atualizarConversasSupabase(), atualizarViajantesSupabase()])
+          .catch(mostrarErroChat);
+      } else {
+        renderizarListaConversas();
+      }
+    });
+  }
 
   if (botaoFechar) {
     botaoFechar.addEventListener("click", function () {
@@ -1112,10 +2027,18 @@ function configurarChat() {
   }
 
   if (form && campoMensagem) {
-    form.addEventListener("submit", function (evento) {
+    form.addEventListener("submit", async function (evento) {
       evento.preventDefault();
       const texto = campoMensagem.value.trim();
       if (!texto || !conversaAtivaId) return;
+      if (usarSupabase) {
+        try {
+          await enviarMensagemSupabase(texto);
+        } catch (erro) {
+          mostrarErroChat(erro);
+        }
+        return;
+      }
 
       const dados = obterArmazenamentoConversasMapa();
       const conversa = dados.conversations[conversaAtivaId];
@@ -1169,6 +2092,8 @@ function encontrarPaisNaPergunta(pergunta) {
 function nomePaisPorCodigo(codigo) {
   const viajante = viajantesMapa.find(function (item) {
     return item.paisCode === codigo;
+  }) || viajantesMapaDemo.find(function (item) {
+    return item.paisCode === codigo;
   });
   return viajante ? viajante.pais : null;
 }
@@ -1198,12 +2123,17 @@ function gerarRespostaAssistenteTurismo(pergunta) {
 
   if (menciona(["como usar o mapa", "usar o mapa", "mapa", "marcador", "localizacao"])) {
     if (pais) {
-      return "O mapa está filtrado por " + pais + ". Use “Ver no mapa” para centralizar um viajante e abra o marcador para ver o perfil ou iniciar uma conversa. Seu marcador pessoal só aparece neste navegador quando o compartilhamento está ativo.";
+      return "O mapa está filtrado por " + pais + ". Use “Ver no mapa” para centralizar um viajante e abra o marcador para ver o perfil ou iniciar uma conversa. " +
+        (usarSupabase
+          ? "Sua localização fica visível a outros usuários autenticados enquanto o compartilhamento estiver ativo."
+          : "Seu marcador pessoal só aparece neste navegador quando o compartilhamento está ativo.");
     }
     if (nomeRegiao) {
       return "O mapa está destacando " + nomeRegiao + ". Escolha um país para filtrar os viajantes, ou clique em “Mundo” para ver todos os destinos.";
     }
-    return "Use os filtros acima do mapa para escolher uma região ou país. Os cartões e marcadores mostram viajantes de exemplo; clique em um marcador para ver o perfil e iniciar uma conversa.";
+    return usarSupabase
+      ? "Use os filtros acima do mapa para escolher uma região ou país. Os marcadores mostram perfis autenticados com localização ativa; clique em um marcador para ver o perfil e iniciar uma conversa."
+      : "Use os filtros acima do mapa para escolher uma região ou país. Os cartões e marcadores mostram viajantes de exemplo; clique em um marcador para ver o perfil e iniciar uma conversa.";
   }
 
   if (menciona(["visto", "documento", "passaporte", "imigracao", "entrada", "fronteira"])) {

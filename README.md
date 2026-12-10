@@ -23,7 +23,7 @@ O projeto está sendo desenvolvido e possui as seguintes funcionalidades planeja
 - 🌎 **Exploração de destinos:** encontre cidades e conheça suas possibilidades.
 - 👥 **Conexão com moradores:** descubra pessoas que vivem nos destinos de interesse.
 - 🔎 **Busca inteligente:** encontre pessoas e lugares de acordo com seus objetivos.
-- 💬 **Chat integrado:** converse com moradores após a aceitação de uma solicitação de conexão.
+- 💬 **Chat integrado:** converse com viajantes pelo mapa; as mensagens sincronizam quando o Supabase está configurado.
 - 🗺️ **Mapa interativo:** visualize localizações e explore regiões.
 - 🤖 **Assistente com IA:** obtenha informações e orientações personalizadas.
 - 🌐 **Tradução automática:** facilite a comunicação entre pessoas que falam idiomas diferentes.
@@ -42,6 +42,18 @@ O projeto utiliza tecnologias de desenvolvimento web e programação:
 | Python | Desenvolvimento do backend |
 | Flask | Comunicação e estrutura do servidor |
 | Inteligência Artificial | Assistência inteligente (em desenvolvimento) |
+| Supabase | Autenticação, perfis, localização consentida e mensagens |
+
+## ☁️ Configurar o Supabase
+
+1. Abra o SQL Editor do seu projeto Supabase e execute [`schema.sql`](./schema.sql).
+2. Em [`supabase-config.js`](./supabase-config.js), preencha `anonKey` com a chave pública `sb_publishable_...` (ou com a chave `anon` legada). Nunca use ou publique a chave secreta `sb_secret_...` ou `service_role`.
+3. Habilite o provedor de e-mail e senha em **Authentication → Providers → Email**. Se a confirmação de e-mail estiver habilitada, confirme o endereço antes de entrar.
+4. Sirva o site por HTTP em `localhost` ou HTTPS; não abra `index.html` diretamente como `file://`.
+
+Sem uma chave pública preenchida, o site mostra o modo local de demonstração e seus viajantes de exemplo. Com a chave preenchida, a interface identifica o modo nuvem e mostra falhas de configuração ou autenticação; não troca silenciosamente para o modo local.
+
+O SQL habilita RLS: usuários autenticados leem o próprio perfil e perfis com compartilhamento ativo; a localização exata deixa de aparecer após dois minutos sem atualização. Pausar ou sair remove as coordenadas do perfil. Mensagens só podem ser lidas pelos participantes e enviadas pelo próprio usuário autenticado.
 
 ## 🎯 Objetivo
 
@@ -67,6 +79,8 @@ projeto-la/
 ├── index.html
 ├── style.css
 ├── script.js
+├── supabase-config.js
+├── schema.sql
 │
 ├── app.py
 │

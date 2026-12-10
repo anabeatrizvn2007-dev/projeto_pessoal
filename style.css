@@ -1324,6 +1324,44 @@ textarea:focus {
     background-color: var(--color-forest-050);
 }
 
+.status-supabase {
+    margin: 8px 0 16px;
+    padding: 10px 14px;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-control);
+    background-color: var(--color-forest-050);
+    color: var(--color-forest-800);
+    font-size: 0.875rem;
+}
+
+.status-supabase:empty {
+    display: none;
+}
+
+.status-supabase-local {
+    border-color: var(--color-border);
+    background-color: var(--color-sand-100);
+    color: var(--color-ink);
+}
+
+.status-supabase-nuvem {
+    border-color: var(--color-forest-700);
+    background-color: var(--color-forest-950);
+    color: var(--color-white);
+}
+
+.status-supabase-erro {
+    border-color: var(--color-accent);
+    background-color: var(--color-accent-soft);
+    color: var(--color-accent);
+}
+
+.status-termos-cadastro {
+    margin: -6px 0 16px;
+    color: var(--color-muted);
+    font-size: 0.8rem;
+}
+
 .perfil-ativo[hidden] {
     display: none;
 }
