@@ -2100,18 +2100,6 @@ textarea:focus {
     display: none;
 }
 
-.status-supabase-local {
-    border-color: var(--color-border);
-    background-color: var(--color-sand-100);
-    color: var(--color-ink);
-}
-
-.status-supabase-nuvem {
-    border-color: var(--color-forest-700);
-    background-color: var(--color-forest-950);
-    color: var(--color-white);
-}
-
 .status-supabase-erro {
     border-color: var(--color-accent);
     background-color: var(--color-accent-soft);

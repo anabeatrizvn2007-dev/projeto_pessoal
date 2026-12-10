@@ -1362,12 +1362,14 @@ function definirStatusSupabase(mensagem, erro) {
   estadoStatusSupabase = mensagem;
   const status = document.getElementById("status-supabase");
   if (!status) return;
-  const modo = !usarSupabase ? "local" : (usuarioSupabase ? "nuvem-conectado" : "nuvem");
-  status.textContent = mensagem;
-  status.dataset.modo = modo;
-  status.classList.toggle("status-supabase-local", modo === "local" && !erro);
-  status.classList.toggle("status-supabase-nuvem", modo !== "local" && !erro);
+  status.hidden = !erro;
+  status.textContent = erro ? mensagem : "";
   status.classList.toggle("status-supabase-erro", Boolean(erro));
+  if (erro) {
+    status.dataset.modo = "erro";
+  } else {
+    status.removeAttribute("data-modo");
+  }
 }
 
 function mostrarErroChat(erro) {
@@ -2000,7 +2002,7 @@ function atualizarStatusConta() {
 
   if (!statusEl) return;
   if (!usuario) {
-    statusEl.textContent = "Você não está conectado. Crie uma conta ou entre abaixo.";
+    statusEl.textContent = "Entre na sua conta ou crie seu perfil para compartilhar sua localização no mapa e conversar com outros viajantes.";
     cartaoPerfil.hidden = true;
     botaoSair.hidden = true;
     atualizarMarcadorUsuarioMapa();
@@ -2228,10 +2230,7 @@ async function aplicarSessaoSupabase(sessao) {
     renderizarMarcadoresMapa();
     renderizarViajantesMapa();
     renderizarListaConversas();
-    const origemArquivo = window.location.protocol === "file:";
-    definirStatusSupabase(origemArquivo
-      ? "Modo nuvem configurado, mas o site está aberto via file://. Sirva-o por localhost ou HTTPS para conectar ao Supabase."
-      : "Modo nuvem configurado. Entre ou crie uma conta para sincronizar seus dados.");
+    definirStatusSupabase("", false);
     return;
   }
 
