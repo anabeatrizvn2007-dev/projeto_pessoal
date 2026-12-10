@@ -11,8 +11,34 @@ const creatorsBanco = [
   { autor: "Lucas Mendes", destino: "Lisboa, Portugal", titulo: "Como evitar golpes no aluguel de quartos", resumo: "O passo a passo para validar contratos antes de transferir qualquer caução." }
 ];
 
+const viajantesMapa = [
+  { id: "camila-torres", nome: "Camila Torres", avatar: "👩🏻‍💻", cidade: "Santiago", pais: "Chile", paisCode: "CL", regiao: "south-america", coordenadas: [-33.4489, -70.6693], interesses: ["Estudos", "Cultura", "Trilhas"], bio: "Estudante em Santiago e guia de cafés, trilhas e vida universitária.", online: true },
+  { id: "mariana-costa", nome: "Mariana Costa", avatar: "👩🏽‍🌿", cidade: "João Pessoa", pais: "Brasil", paisCode: "BR", regiao: "south-america", coordenadas: [-7.1195, -34.8450], interesses: ["Praias", "Gastronomia", "Natureza"], bio: "Trabalho remotamente perto da praia e adoro compartilhar dicas locais.", online: true },
+  { id: "lucas-mendes", nome: "Lucas Mendes", avatar: "🧑🏻‍🎓", cidade: "Lisboa", pais: "Portugal", paisCode: "PT", regiao: "europe", coordenadas: [38.7223, -9.1393], interesses: ["História", "Estudos", "Gastronomia"], bio: "Estudante em Lisboa, sempre em busca de um novo miradouro.", online: false },
+  { id: "rafael-souza", nome: "Rafael Souza", avatar: "🧑🏽‍💻", cidade: "Dublin", pais: "Irlanda", paisCode: "IE", regiao: "europe", coordenadas: [53.3498, -6.2603], interesses: ["Tecnologia", "Música", "Cultura"], bio: "Desenvolvedor em Dublin. Posso ajudar com dicas de trabalho e bairros.", online: true },
+  { id: "mei-lin", nome: "Mei Lin", avatar: "👩🏻‍🎨", cidade: "Taipei", pais: "Taiwan", paisCode: "TW", regiao: "east-asia", coordenadas: [25.0330, 121.5654], interesses: ["Arte", "Comida de rua", "Cultura"], bio: "Artista local apaixonada pelos mercados noturnos e pela cultura de Taipei.", online: true },
+  { id: "aya-nakamura", nome: "Aya Nakamura", avatar: "👩🏻‍🏫", cidade: "Tóquio", pais: "Japão", paisCode: "JP", regiao: "east-asia", coordenadas: [35.6762, 139.6503], interesses: ["Design", "Culinária", "Trens"], bio: "Professora em Tóquio. Compartilho passeios tranquilos e lugares favoritos.", online: false }
+];
+
+const vistasMapa = {
+  all: { centro: [20, 0], zoom: 2 },
+  "south-america": { centro: [-15, -60], zoom: 3 },
+  europe: { centro: [50, 12], zoom: 4 },
+  "east-asia": { centro: [30, 122], zoom: 3 },
+  BR: { centro: [-14, -52], zoom: 4 },
+  CL: { centro: [-33.4, -70.7], zoom: 5 },
+  PT: { centro: [39.5, -8], zoom: 6 },
+  IE: { centro: [53.3, -8], zoom: 6 },
+  TW: { centro: [23.7, 120.9], zoom: 7 },
+  JP: { centro: [36.2, 138], zoom: 5 }
+};
+
 let contatoAtivo = null;
 let watcherLocalizacao = null;
+let mapaDestinosLeaflet = null;
+let marcadoresViajantesMapa = [];
+let marcadorUsuarioMapa = null;
+let filtroAtualMapa = { tipo: "all", valor: "all" };
 
 document.addEventListener("DOMContentLoaded", function () {
   iniciarMapa();
@@ -29,18 +55,255 @@ document.addEventListener("DOMContentLoaded", function () {
 
 function iniciarMapa() {
   const containerMapa = document.getElementById("mapa-destinos");
-  if (!containerMapa || typeof L === "undefined") return;
-  const mapa = L.map("mapa-destinos").setView([-14.2350, -51.9253], 3);
-  L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", { attribution: "&copy; OpenStreetMap" }).addTo(mapa);
-  const destinos = [
-    { nome: "Santiago, Chile", coords: [-33.4489, -70.6693], info: "18 moradores ativos" },
-    { nome: "João Pessoa, Brasil", coords: [-7.1195, -34.8450], info: "12 moradores ativos" },
-    { nome: "Lisboa, Portugal", coords: [38.7223, -9.1393], info: "28 moradores ativos" },
-    { nome: "Dublin, Irlanda", coords: [53.3498, -6.2603], info: "19 moradores ativos" }
-  ];
-  destinos.forEach(function (d) {
-    L.marker(d.coords).addTo(mapa).bindPopup("<strong>" + d.nome + "</strong><br>" + d.info);
+  if (!containerMapa) return;
+  if (typeof L === "undefined") {
+    document.getElementById("status-mapa").textContent =
+      "Não foi possível carregar o mapa. Verifique a conexão e recarregue a página.";
+    return;
+  }
+
+  mapaDestinosLeaflet = L.map(containerMapa, {
+    scrollWheelZoom: true,
+    zoomControl: true
+  }).setView(vistasMapa.all.centro, vistasMapa.all.zoom);
+
+  L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+    maxZoom: 19,
+    attribution: "&copy; <a href=\"https://www.openstreetmap.org/copyright\">OpenStreetMap contributors</a>"
+  }).addTo(mapaDestinosLeaflet);
+
+  marcadoresViajantesMapa = viajantesMapa.map(function (viajante) {
+    const marcador = L.marker(viajante.coordenadas, {
+      icon: criarIconeViajanteMapa(viajante),
+      title: viajante.nome + " — " + viajante.cidade
+    }).addTo(mapaDestinosLeaflet);
+
+    marcador.bindPopup(criarPopupViajanteMapa(viajante), { maxWidth: 280 });
+    marcador.on("popupopen", function (evento) {
+      const botaoConversar = evento.popup.getElement().querySelector("[data-popup-conversa]");
+      if (botaoConversar) {
+        botaoConversar.addEventListener("click", function () {
+          abrirConversa(viajante.nome, viajante.cidade, viajante.avatar);
+        });
+      }
+    });
+
+    return { viajante: viajante, marcador: marcador };
   });
+
+  configurarFiltrosMapa();
+  renderizarViajantesMapa();
+  atualizarMarcadorUsuarioMapa();
+}
+
+function criarIconeViajanteMapa(viajante, proprio) {
+  const classe = proprio ? "marcador-viajante marcador-proprio" : "marcador-viajante";
+  const avatar = proprio ? (viajante.profile.avatar || "🌍") : viajante.avatar;
+  const presenca = proprio
+    ? '<span class="marcador-presenca marcador-presenca-proprio" aria-hidden="true"></span>'
+    : '<span class="marcador-presenca ' + (viajante.online ? "online" : "offline") + '" aria-hidden="true"></span>';
+
+  return L.divIcon({
+    className: "icone-marcador-mapa",
+    html: '<span class="' + classe + '"><span class="marcador-avatar">' + escaparHTML(avatar) + '</span>' + presenca + '</span>',
+    iconSize: [48, 48],
+    iconAnchor: [24, 24],
+    popupAnchor: [0, -22]
+  });
+}
+
+function criarPopupViajanteMapa(viajante) {
+  const interesses = viajante.interesses.map(function (interesse) {
+    return '<span class="tag-popup-mapa">' + escaparHTML(interesse) + '</span>';
+  }).join("");
+  const status = viajante.online ? "Online agora" : "Offline";
+
+  return (
+    '<article class="popup-viajante-mapa">' +
+      '<div class="popup-viajante-cabecalho">' +
+        '<span class="popup-viajante-avatar" aria-hidden="true">' + escaparHTML(viajante.avatar) + '</span>' +
+        '<div><h3>' + escaparHTML(viajante.nome) + '</h3>' +
+          '<p>' + escaparHTML(viajante.cidade) + ', ' + escaparHTML(viajante.pais) + '</p></div>' +
+      '</div>' +
+      '<p class="popup-viajante-bio">' + escaparHTML(viajante.bio) + '</p>' +
+      '<div class="popup-viajante-interesses">' + interesses + '</div>' +
+      '<p class="popup-viajante-status"><span class="indicador-presenca ' + (viajante.online ? "online" : "offline") + '"></span>' + status + '</p>' +
+      '<button type="button" class="botao-popup-conversa" data-popup-conversa="' + escaparHTML(viajante.id) + '">Conversar</button>' +
+    '</article>'
+  );
+}
+
+function criarPopupUsuarioMapa(usuario) {
+  const local = usuario.profile.currentLocation;
+  const cidade = [local.city, local.country].filter(Boolean).map(escaparHTML).join(", ");
+  const interesses = usuario.profile.travelInterests.length
+    ? escaparHTML(usuario.profile.travelInterests.join(", "))
+    : "Interesses não informados";
+
+  return (
+    '<article class="popup-viajante-mapa popup-usuario-mapa">' +
+      '<div class="popup-viajante-cabecalho">' +
+        '<span class="popup-viajante-avatar" aria-hidden="true">' + escaparHTML(usuario.profile.avatar || "🌍") + '</span>' +
+        '<div><h3>' + escaparHTML(usuario.name) + '</h3>' +
+          '<p>' + (cidade || "Sua localização atual") + '</p></div>' +
+      '</div>' +
+      '<p class="popup-viajante-bio">' + escaparHTML(usuario.profile.bio || "Seu marcador privado está ativo.") + '</p>' +
+      '<p class="popup-viajante-interesses">' + interesses + '</p>' +
+      '<p class="nota-popup-privacidade">Este marcador só aparece para você neste navegador.</p>' +
+    '</article>'
+  );
+}
+
+function configurarFiltrosMapa() {
+  const filtros = document.getElementById("filtros-mapa");
+  const botaoMinhaLocalizacao = document.getElementById("botao-minha-localizacao");
+  const lista = document.getElementById("lista-viajantes-mapa");
+
+  if (filtros) {
+    filtros.addEventListener("click", function (evento) {
+      const botao = evento.target.closest("[data-tipo-filtro]");
+      if (!botao || !filtros.contains(botao)) return;
+      aplicarFiltroMapa(botao.dataset.tipoFiltro, botao.dataset.valorFiltro);
+    });
+  }
+
+  if (lista) {
+    lista.addEventListener("click", function (evento) {
+      const botao = evento.target.closest("[data-centralizar-viajante]");
+      if (!botao || !lista.contains(botao)) return;
+      centralizarViajanteMapa(botao.dataset.centralizarViajante);
+    });
+  }
+
+  if (botaoMinhaLocalizacao) {
+    botaoMinhaLocalizacao.addEventListener("click", function () {
+      const usuario = obterUsuarioAtivo();
+      if (!mapaDestinosLeaflet || !usuario || !usuario.privacy.locationSharing.enabled) return;
+      const localizacao = usuario.privacy.locationSharing;
+      if (localizacao.status !== "active" || !Number.isFinite(localizacao.latitude) || !Number.isFinite(localizacao.longitude)) return;
+      mapaDestinosLeaflet.flyTo([localizacao.latitude, localizacao.longitude], Math.max(mapaDestinosLeaflet.getZoom(), 12), { duration: 1.2 });
+      if (marcadorUsuarioMapa) marcadorUsuarioMapa.openPopup();
+    });
+  }
+}
+
+function aplicarFiltroMapa(tipo, valor) {
+  const vista = tipo === "all" ? vistasMapa.all : vistasMapa[valor];
+  if (!vista || !mapaDestinosLeaflet) return;
+
+  filtroAtualMapa = { tipo: tipo, valor: valor };
+  mapaDestinosLeaflet.flyTo(vista.centro, vista.zoom, { duration: 1.2 });
+
+  document.querySelectorAll("#filtros-mapa [data-tipo-filtro]").forEach(function (botao) {
+    const ativo = botao.dataset.tipoFiltro === tipo && botao.dataset.valorFiltro === valor;
+    botao.classList.toggle("ativo", ativo);
+    botao.setAttribute("aria-pressed", String(ativo));
+  });
+
+  marcadoresViajantesMapa.forEach(function (item) {
+    const corresponde = viajanteCorrespondeAoFiltro(item.viajante);
+    item.marcador.setOpacity(corresponde ? 1 : 0.28);
+    item.marcador.setZIndexOffset(corresponde ? 100 : 0);
+  });
+
+  renderizarViajantesMapa();
+}
+
+function viajanteCorrespondeAoFiltro(viajante) {
+  if (filtroAtualMapa.tipo === "country") return viajante.paisCode === filtroAtualMapa.valor;
+  if (filtroAtualMapa.tipo === "region") return viajante.regiao === filtroAtualMapa.valor;
+  return true;
+}
+
+function renderizarViajantesMapa() {
+  const lista = document.getElementById("lista-viajantes-mapa");
+  const status = document.getElementById("status-mapa");
+  const quantidade = document.getElementById("quantidade-viajantes-mapa");
+  if (!lista || !status || !quantidade) return;
+
+  const visiveis = viajantesMapa.filter(viajanteCorrespondeAoFiltro);
+  const botaoAtivo = document.querySelector("#filtros-mapa .filtro-mapa.ativo");
+  const tituloFiltro = botaoAtivo ? botaoAtivo.textContent.trim() : "Mundo";
+  quantidade.textContent = visiveis.length + (visiveis.length === 1 ? " viajante" : " viajantes");
+  status.textContent = visiveis.length + (visiveis.length === 1 ? " pessoa encontrada em " : " pessoas encontradas em ") + tituloFiltro + ".";
+
+  lista.innerHTML = visiveis.map(function (viajante) {
+    const interesses = viajante.interesses.map(function (interesse) {
+      return '<span class="tag-interesse-mapa">' + escaparHTML(interesse) + '</span>';
+    }).join("");
+
+    return (
+      '<article class="cartao-viajante-mapa">' +
+        '<span class="avatar-viajante-mapa" aria-hidden="true">' + escaparHTML(viajante.avatar) + '</span>' +
+        '<div class="dados-viajante-mapa">' +
+          '<h4>' + escaparHTML(viajante.nome) + '</h4>' +
+          '<p>' + escaparHTML(viajante.cidade) + ', ' + escaparHTML(viajante.pais) + '</p>' +
+          '<div class="interesses-viajante-mapa">' + interesses + '</div>' +
+          '<span class="status-viajante-mapa ' + (viajante.online ? "online" : "offline") + '">' +
+            '<span class="indicador-presenca ' + (viajante.online ? "online" : "offline") + '"></span>' +
+            (viajante.online ? "Online" : "Offline") +
+          '</span>' +
+        '</div>' +
+        '<button type="button" class="botao-ver-viajante" data-centralizar-viajante="' + escaparHTML(viajante.id) + '">Ver no mapa</button>' +
+      '</article>'
+    );
+  }).join("");
+}
+
+function centralizarViajanteMapa(id) {
+  const item = marcadoresViajantesMapa.find(function (registro) {
+    return registro.viajante.id === id;
+  });
+  if (!item || !mapaDestinosLeaflet) return;
+
+  mapaDestinosLeaflet.flyTo(item.viajante.coordenadas, Math.max(6, Math.min(mapaDestinosLeaflet.getZoom(), 12)), { duration: 1 });
+  item.marcador.openPopup();
+}
+
+function atualizarMarcadorUsuarioMapa() {
+  const botao = document.getElementById("botao-minha-localizacao");
+  const status = document.getElementById("status-minha-localizacao");
+  const usuario = obterUsuarioAtivo();
+  const localizacao = usuario && usuario.privacy.locationSharing;
+  const ativa = Boolean(
+    mapaDestinosLeaflet &&
+    usuario &&
+    localizacao &&
+    localizacao.enabled &&
+    localizacao.status === "active" &&
+    Number.isFinite(localizacao.latitude) &&
+    Number.isFinite(localizacao.longitude)
+  );
+
+  if (botao) botao.disabled = !ativa;
+  if (!ativa) {
+    if (marcadorUsuarioMapa && mapaDestinosLeaflet) {
+      mapaDestinosLeaflet.removeLayer(marcadorUsuarioMapa);
+      marcadorUsuarioMapa = null;
+    }
+    if (status) {
+      status.textContent = usuario
+        ? "Ative o compartilhamento em tempo real no seu perfil para usar este atalho."
+        : "Entre na sua conta e ative o compartilhamento de localização no perfil.";
+    }
+    return;
+  }
+
+  const coordenadas = [localizacao.latitude, localizacao.longitude];
+  if (!marcadorUsuarioMapa) {
+    marcadorUsuarioMapa = L.marker(coordenadas, {
+      icon: criarIconeViajanteMapa(usuario, true),
+      title: "Minha localização",
+      zIndexOffset: 1000
+    }).addTo(mapaDestinosLeaflet);
+    marcadorUsuarioMapa.bindPopup(criarPopupUsuarioMapa(usuario), { maxWidth: 280 });
+  } else {
+    marcadorUsuarioMapa.setLatLng(coordenadas);
+    marcadorUsuarioMapa.setIcon(criarIconeViajanteMapa(usuario, true));
+    marcadorUsuarioMapa.setPopupContent(criarPopupUsuarioMapa(usuario));
+  }
+
+  if (status) status.textContent = "Seu marcador é privado e aparece apenas neste navegador.";
 }
 
 function obterTodosMoradores() {
@@ -526,6 +789,7 @@ function atualizarStatusConta() {
     statusEl.textContent = "Você não está conectado. Crie uma conta ou entre abaixo.";
     cartaoPerfil.hidden = true;
     botaoSair.hidden = true;
+    atualizarMarcadorUsuarioMapa();
     return;
   }
 
@@ -549,6 +813,7 @@ function atualizarStatusConta() {
   botaoLocalizacao.textContent = usuario.privacy.locationSharing.enabled
     ? "Pausar compartilhamento"
     : "Compartilhar minha localização em tempo real";
+  atualizarMarcadorUsuarioMapa();
 }
 
 function criarEstadoLocalizacao(status) {
@@ -667,14 +932,19 @@ return (
 );
 }).join("");
 }
-function abrirConversa(nome, cidade) {
+function abrirConversa(nome, cidade, avatar) {
 contatoAtivo = { nome: nome, cidade: cidade };
-const secaoConversas = document.getElementById("conversas") || document.querySelector('[id*="conversa"]');
-if (secaoConversas) {
-const subtitulo = secaoConversas.querySelector("h3") || secaoConversas.querySelector("p");
-if (subtitulo) subtitulo.innerHTML = "Conversando com " + nome + " (" + cidade + ")";
-secaoConversas.scrollIntoView({ behavior: "smooth" });
-}
+const listaConversas = document.getElementById("conversas");
+const secaoChat = document.getElementById("chat");
+if (listaConversas) listaConversas.hidden = true;
+if (!secaoChat) return;
+
+secaoChat.hidden = false;
+document.getElementById("titulo-chat").textContent = "Conversando com " + nome;
+document.getElementById("avatar-chat").textContent = avatar || "🌍";
+document.getElementById("aviso-chat").textContent = "";
+secaoChat.scrollIntoView({ behavior: "smooth", block: "start" });
+document.getElementById("texto-mensagem").focus();
 }
 function configurarChat() {
 const secaoConversas = document.getElementById("conversas") || document.querySelector('[id*="conversa"]');
