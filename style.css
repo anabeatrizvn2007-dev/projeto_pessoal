@@ -2533,16 +2533,6 @@ textarea:focus {
 main [data-tela][hidden] {
     display: none;
 }
-/* Esconde todas as telas por padrão */
-.tela {
-  display: none;
-}
-
-/* Mostra apenas a tela ativa */
-.tela.ativa {
-  display: block;
-  animation: aparecer 0.25s ease-in-out;
-}
 
 /* Estilo para Modais (Termos e Recorte de Foto) */
 .modal {

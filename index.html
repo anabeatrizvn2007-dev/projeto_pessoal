@@ -32,73 +32,17 @@
             <p>Antes de ir, conheça quem está lá.</p>
         </div>
 
-        <!-- Menu superior -->
-<nav>
-  <button data-ir-para="inicio">Início</button>
-  <button data-ir-para="explorar">Explorar</button>
-  <button data-ir-para="conexoes">Conexões</button>
-  <button data-ir-para="conversas">Conversas</button>
-  <button data-ir-para="destinos">Destinos</button>
-  <button data-ir-para="assistente">Assistente IA</button>
-  <button data-ir-para="perfil">Meu perfil</button>
-  <button data-ir-para="cadastro">Criar conta</button>
-  <button data-ir-para="login">Entrar</button>
-</nav>
-
-<!-- Telas principais -->
-<main>
-  <section data-tela="inicio" class="tela ativa">
-    <!-- Hero, "Descubra o mundo por quem vive lá", "Sobre o LÁ" -->
-  </section>
-
-  <section data-tela="explorar" class="tela">
-    <!-- Filtros "Encontre pessoas no seu destino" + Mapa de viajantes -->
-  </section>
-
-  <section data-tela="conexoes" class="tela">
-    <!-- "Minhas conexões" e "Viajantes e perfis ativos" -->
-  </section>
-
-  <section data-tela="conversas" class="tela">
-    <!-- Lista de conversas e janela do chat -->
-  </section>
-
-  <section data-tela="destinos" class="tela">
-    <!-- "Guias e histórias de destinos" -->
-  </section>
-
-  <section data-tela="assistente" class="tela">
-    <!-- "Assistente IA" -->
-  </section>
-
-  <section data-tela="perfil" class="tela">
-    <!-- "Meu perfil" e "Localização em tempo real" -->
-  </section>
-
-  <section data-tela="cadastro" class="tela">
-    <!-- "Crie sua conta" -->
-  </section>
-
-  <section data-tela="login" class="tela">
-    <!-- "Entre na sua conta" -->
-  </section>
-</main>
-
-<!-- Modais (ficam fora do <main>) -->
-<div id="modal-termos" class="modal">
-  <div class="modal-conteudo">
-    <!-- Termos de Uso e Política de Privacidade -->
-    <button onclick="fecharModal('modal-termos')">Fechar</button>
-  </div>
-</div>
-
-<div id="modal-foto" class="modal">
-  <div class="modal-conteudo">
-    <!-- Enquadre sua foto -->
-    <button onclick="fecharModal('modal-foto')">Cancelar</button>
-  </div>
-</div>
-
+        <nav aria-label="Menu principal">
+            <a href="#inicio" data-ir-para="inicio">Início</a>
+            <a href="#explorar" data-ir-para="explorar">Explorar</a>
+            <a href="#conexoes" data-ir-para="conexoes">Conexões</a>
+            <a href="#conversas" data-ir-para="conversas">Conversas <span id="badge-nav-nao-lidas" class="badge-nao-lidas" hidden></span></a>
+            <a href="#destinos" data-ir-para="destinos">Destinos</a>
+            <a href="#assistente" data-ir-para="assistente">Assistente IA</a>
+            <a href="#perfil" data-ir-para="conta">Meu perfil</a>
+            <a href="#cadastro" data-ir-para="conta">Criar conta</a>
+            <a href="#login" data-ir-para="conta">Entrar</a>
+        </nav>
     </header>
 
     <div id="toast-notificacoes" class="toast-notificacoes" role="status" aria-live="polite" aria-atomic="false"></div>
@@ -127,7 +71,7 @@
                     a viver cada destino de um jeito mais próximo.
                 </p>
 
-                <a class="botao hero-botao" href="#explorar">
+                <a class="botao hero-botao" href="#explorar" data-ir-para="explorar">
                     Encontre sua próxima conexão
                 </a>
             </div>
@@ -135,10 +79,10 @@
         </section>
 
         <nav class="atalhos-inicio" data-tela="inicio" aria-label="Acesso rápido">
-            <a class="botao" href="#explorar">Explorar o mapa</a>
-            <a class="botao" href="#conexoes">Conhecer viajantes</a>
-            <a class="botao" href="#destinos">Guias de destinos</a>
-            <a class="botao" href="#assistente">Perguntar ao assistente</a>
+            <a class="botao" href="#explorar" data-ir-para="explorar">Explorar o mapa</a>
+            <a class="botao" href="#conexoes" data-ir-para="conexoes">Conhecer viajantes</a>
+            <a class="botao" href="#destinos" data-ir-para="destinos">Guias de destinos</a>
+            <a class="botao" href="#assistente" data-ir-para="assistente">Perguntar ao assistente</a>
         </nav>
 
         <!-- Conta conectada -->
@@ -455,7 +399,7 @@
             <p id="mensagem-cadastro" aria-live="polite"></p>
             <p>
     Já tem uma conta?
-    <a href="#login">Entrar</a>
+    <a href="#login" data-ir-para="conta">Entrar</a>
 </p>
         </section>
 
@@ -488,7 +432,7 @@
                     >
                     <p>
     Ainda não tem uma conta?
-    <a href="#cadastro">Criar uma conta</a>
+    <a href="#cadastro" data-ir-para="conta">Criar uma conta</a>
 </p>
                 </div>
 
@@ -814,7 +758,7 @@
                 <p class="destaque">Histórias que abrem caminhos</p>
                 <h2 id="titulo-inspiracao">Mantenha-se inspirado</h2>
                 <p>Encontre novas ideias de roteiro, dicas locais e histórias de quem já chama esses lugares de casa.</p>
-                <a class="botao" href="#destinos">Descubra destinos</a>
+                <a class="botao" href="#destinos" data-ir-para="destinos">Descubra destinos</a>
             </article>
         </section>
 
@@ -823,15 +767,15 @@
     <footer class="rodape">
         <div class="rodape-conteudo">
             <div class="rodape-marca">
-                <a href="#inicio" class="rodape-logo">LÁ</a>
+                <a href="#inicio" class="rodape-logo" data-ir-para="inicio">LÁ</a>
                 <p>Antes de ir, conheça quem está lá.</p>
             </div>
             <div class="rodape-coluna">
                 <h2>Explore</h2>
                 <nav class="rodape-nav" aria-label="Navegação do rodapé">
-                    <a href="#encontrar">Encontrar pessoas</a>
-                    <a href="#destinos">Destinos</a>
-                    <a href="#assistente">Assistente de viagem</a>
+                    <a href="#encontrar" data-ir-para="explorar">Encontrar pessoas</a>
+                    <a href="#destinos" data-ir-para="destinos">Destinos</a>
+                    <a href="#assistente" data-ir-para="assistente">Assistente de viagem</a>
                 </nav>
             </div>
             <div class="rodape-coluna">
