@@ -32,17 +32,73 @@
             <p>Antes de ir, conheça quem está lá.</p>
         </div>
 
-        <nav aria-label="Menu principal">
-            <a href="#inicio">Início</a>
-            <a href="#explorar">Explorar</a>
-            <a href="#conexoes">Conexões</a>
-            <a href="#conversas">Conversas <span id="badge-nav-nao-lidas" class="badge-nao-lidas" hidden></span></a>
-            <a href="#destinos">Destinos</a>
-            <a href="#assistente">Assistente IA</a>
-            <a href="#perfil">Meu perfil</a>
-            <a href="#cadastro">Criar conta</a>
-            <a href="#login">Entrar</a>
-        </nav>
+        <!-- Menu superior -->
+<nav>
+  <button data-ir-para="inicio">Início</button>
+  <button data-ir-para="explorar">Explorar</button>
+  <button data-ir-para="conexoes">Conexões</button>
+  <button data-ir-para="conversas">Conversas</button>
+  <button data-ir-para="destinos">Destinos</button>
+  <button data-ir-para="assistente">Assistente IA</button>
+  <button data-ir-para="perfil">Meu perfil</button>
+  <button data-ir-para="cadastro">Criar conta</button>
+  <button data-ir-para="login">Entrar</button>
+</nav>
+
+<!-- Telas principais -->
+<main>
+  <section data-tela="inicio" class="tela ativa">
+    <!-- Hero, "Descubra o mundo por quem vive lá", "Sobre o LÁ" -->
+  </section>
+
+  <section data-tela="explorar" class="tela">
+    <!-- Filtros "Encontre pessoas no seu destino" + Mapa de viajantes -->
+  </section>
+
+  <section data-tela="conexoes" class="tela">
+    <!-- "Minhas conexões" e "Viajantes e perfis ativos" -->
+  </section>
+
+  <section data-tela="conversas" class="tela">
+    <!-- Lista de conversas e janela do chat -->
+  </section>
+
+  <section data-tela="destinos" class="tela">
+    <!-- "Guias e histórias de destinos" -->
+  </section>
+
+  <section data-tela="assistente" class="tela">
+    <!-- "Assistente IA" -->
+  </section>
+
+  <section data-tela="perfil" class="tela">
+    <!-- "Meu perfil" e "Localização em tempo real" -->
+  </section>
+
+  <section data-tela="cadastro" class="tela">
+    <!-- "Crie sua conta" -->
+  </section>
+
+  <section data-tela="login" class="tela">
+    <!-- "Entre na sua conta" -->
+  </section>
+</main>
+
+<!-- Modais (ficam fora do <main>) -->
+<div id="modal-termos" class="modal">
+  <div class="modal-conteudo">
+    <!-- Termos de Uso e Política de Privacidade -->
+    <button onclick="fecharModal('modal-termos')">Fechar</button>
+  </div>
+</div>
+
+<div id="modal-foto" class="modal">
+  <div class="modal-conteudo">
+    <!-- Enquadre sua foto -->
+    <button onclick="fecharModal('modal-foto')">Cancelar</button>
+  </div>
+</div>
+
     </header>
 
     <div id="toast-notificacoes" class="toast-notificacoes" role="status" aria-live="polite" aria-atomic="false"></div>

@@ -96,6 +96,16 @@ def javascript():
     return send_from_directory(PASTA_PROJETO, "script.js")
 
 
+@app.route("/supabase-config.js")
+def configuracao_supabase():
+    return send_from_directory(PASTA_PROJETO, "supabase-config.js")
+
+
+@app.route("/logo-la.png")
+def logo():
+    return send_from_directory(PASTA_PROJETO, "logo-la.png")
+
+
 @app.route("/api/status")
 def status():
     return jsonify({

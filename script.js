@@ -212,7 +212,7 @@ function iniciarMapa() {
     return;
   }
 
-  if (usuarioSupabase && usuarioSupabase.id === sessao.user.id && canalRealtimeSupabase) return;
+  if (usuarioSupabase && canalRealtimeSupabase) return;
 
   mapaDestinosLeaflet = L.map(containerMapa, {
     scrollWheelZoom: true,
@@ -3297,4 +3297,40 @@ function configurarAssistenteTurismo() {
       perguntarIA();
     });
   }
+}
+function abrirTela(nomeTela) {
+  // 1. Esconde todas as telas
+  document.querySelectorAll('.tela').forEach(tela => {
+    tela.classList.remove('ativa');
+  });
+
+  // 2. Mostra a tela escolhida
+  const telaAlvo = document.querySelector(`[data-tela="${nomeTela}"]`);
+  if (telaAlvo) {
+    telaAlvo.classList.add('ativa');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
+  // 3. Atualiza o destaque no menu
+  document.querySelectorAll('[data-ir-para]').forEach(botao => {
+    botao.classList.toggle('ativo', botao.dataset.irPara === nomeTela);
+  });
+}
+
+// Conecta todos os botões de navegação (menu, botões do banner, links de login/cadastro)
+document.addEventListener('click', (evento) => {
+  const botao = evento.target.closest('[data-ir-para]');
+  if (botao) {
+    evento.preventDefault();
+    abrirTela(botao.dataset.irPara);
+  }
+});
+
+// Funções para abrir e fechar modais
+function abrirModal(idModal) {
+  document.getElementById(idModal)?.classList.add('aberto');
+}
+
+function fecharModal(idModal) {
+  document.getElementById(idModal)?.classList.remove('aberto');
 }
